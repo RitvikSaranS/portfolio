@@ -21,10 +21,11 @@ export default async function AboutPage() {
     <Container>
       <PageHeader title="About me">{profile.shortBio}</PageHeader>
 
+      {/* The long bio brings its own headings, so it is not wrapped in a titled Section. */}
       {profile.longBio && (
-        <Section title="My story">
+        <div className="py-6">
           <Markdown content={profile.longBio} />
-        </Section>
+        </div>
       )}
 
       {profile.experiences.length > 0 && (
