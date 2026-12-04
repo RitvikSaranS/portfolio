@@ -1,7 +1,7 @@
 /**
- * Fills the database with starter content so the site renders immediately.
+ * Fills the database with the site's core content (profile, experience, projects, posts).
  * Safe to re-run: records are upserted by slug (experiences are replaced).
- * Replace the placeholder text with your own, or edit it later through the API.
+ * Content created later through the API is left untouched.
  */
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -12,53 +12,175 @@ const prisma = new PrismaClient({
 });
 
 const profile = {
-  name: 'Your Name',
-  headline: 'Software engineer building reliable web products end to end',
+  name: 'Ritvik Saran S',
+  headline: 'Full Stack Engineer • Backend & Distributed Systems • AI-Driven Development',
   shortBio:
-    'I design and ship full-stack applications with TypeScript, from APIs to interfaces, and I write about what I learn along the way.',
-  longBio: `## Hi, I'm Your Name
+    'Full stack engineer with 3+ years building multi-tenant SaaS and distributed systems with React, NestJS, PostgreSQL, Kafka and AWS. I built a SaaS platform solo from database to UI, now live for 10 enterprise clients, and drove spec-driven AI development that cut developer effort by 60%+.',
+  longBio: `## What I do
 
-This is the long version of your story. Use it to explain **what drives you**, the problems you enjoy solving and how you work with others.
+I'm a full stack engineer at **TeamLease Services** in Bengaluru, where I've grown from intern to Software Engineer (L4) in under three years. Most of my work sits where backend architecture meets product: multi-tenant SaaS, event-driven microservices, and the data plumbing that keeps large systems consistent.
 
-### What I care about
+Two pieces of work I'm proudest of:
 
-- Clean, predictable code that teammates can change with confidence
-- Shipping small, useful increments
-- Writing things down so that others can learn from them
+- **A multi-tenant onboarding platform I built solo,** from database design to UI, now live for 10 enterprise clients.
+- **A legacy .NET monolith rebuilt** as 20 NestJS microservices and 6 React micro-frontends, cut over one module at a time through a sync layer I owned.
 
-### Outside of work
+## How I work
 
-Hobbies, interests, and anything else that makes you *you*.`,
-  location: 'Your City',
-  email: 'you@example.com',
-  githubUrl: 'https://github.com/your-username',
-  linkedinUrl: 'https://www.linkedin.com/in/your-username',
-  skills: ['TypeScript', 'Node.js', 'NestJS', 'React', 'Next.js', 'PostgreSQL', 'Prisma', 'Docker'],
+**Fundamentals first, tools second.** Stacks change; principles like data modelling, isolation, caching and failure handling don't.
+
+I also take AI-assisted engineering seriously. Rather than ad-hoc prompting, I use a *spec-driven* workflow: legacy code → spec → implementation. The spec is the single source of truth. AI agents derive the technical design, database schema, tests and code from it, and I review every step. That cut developer effort by more than 60% on our team, and I presented the approach so others could adopt it.
+
+## Recognition
+
+- Recognized as **Top Talent**, received **Spot Awards** and nominated for the **Fab Award** at TeamLease
+- Promoted **twice in under 3 years**, including a **double promotion** from L2 to L4
+
+## Education
+
+**B.Tech in Biotechnology**, National Institute of Technology (NIT) Warangal, 2018–2022. I came to software from a science background, which is probably why I still like understanding *why* things work, not just *that* they work.
+
+## Outside work
+
+I love puzzles and mental math. I run the Quora space *Mathemagics and Puzzles* (**80k+ followers**), have won Rubik's Cube and mental math competitions, and play chess and cricket. I also write about JavaScript and engineering, here and on Medium and Hashnode.`,
+  location: 'Bengaluru, India',
+  email: 'codebyritvik@gmail.com',
+  githubUrl: 'https://github.com/RitvikSaranS',
+  linkedinUrl: 'https://www.linkedin.com/in/ritvik-saran',
+  skills: [
+    'TypeScript',
+    'JavaScript',
+    'Python',
+    'C#',
+    'SQL',
+    'React',
+    'Module Federation',
+    'NestJS',
+    'Node.js',
+    'FastAPI',
+    '.NET',
+    'PostgreSQL',
+    'SQL Server',
+    'Redis',
+    'Kafka',
+    'Debezium',
+    'AWS',
+    'Docker',
+    'LLMs & AI agents',
+    'MCP',
+    'Spec-driven AI development',
+  ],
 };
 
 const experiences = [
   {
-    company: 'Current Company',
-    role: 'Software Engineer',
-    summary: 'One line about the team and what you own.',
+    company: 'TeamLease Services Limited',
+    role: 'Software Engineer (L4)',
+    summary:
+      'Intern to L4 in under 3 years: Full Stack Developer Intern (Jan–Aug 2023), Assistant Software Development Engineer L2 (Sep 2023–Mar 2025), Software Engineer L4 (Apr 2025–present), including a double promotion from L2 to L4.',
     highlights: [
-      'An achievement with a measurable outcome',
-      'A system you designed or significantly improved',
+      'Built a multi-tenant SaaS platform solo with AI agents, turning manual candidate onboarding into an asynchronous, self-service flow, live for 10 enterprise clients with up to 500 associates each',
+      'Architected hybrid tenant isolation (shared schema or dedicated PostgreSQL database), selective field encryption and plug-in modules, enabling zero-engineering client onboarding from one codebase',
+      'Built a React no-code form builder with AI-powered KYC and UAN verification (OCR plus government APIs), verifying 5,000+ documents',
+      'Rebuilt a legacy .NET monolith into 20 NestJS microservices and 6 React micro-frontends as a core engineer, with an incremental, module-by-module cutover through a sync layer I owned',
+      'Drove AI spec-driven development (legacy code → spec → implementation), cutting developer effort by 60%+, and presented the approach to the team',
+      'Scaled bulk processing with parallel Kafka consumers and Redis caching, cutting database queries by 60–70%',
     ],
-    startDate: new Date('2024-01-01'),
+    startDate: new Date('2023-01-01'),
     endDate: null,
-  },
-  {
-    company: 'Previous Company',
-    role: 'Junior Developer',
-    summary: 'One line about the team and what you worked on.',
-    highlights: ['Something you shipped and are proud of'],
-    startDate: new Date('2022-06-01'),
-    endDate: new Date('2023-12-31'),
   },
 ];
 
 const projects = [
+  {
+    slug: 'multi-tenant-onboarding-saas',
+    title: 'Multi-tenant Pre-onboarding SaaS Platform',
+    summary:
+      'A multi-tenant platform I built solo that turns manual candidate onboarding into an asynchronous, self-service flow. Live for 10 enterprise clients with up to 500 associates each.',
+    content: `## The problem
+
+Before a new associate could start, client teams collected and checked their personal and KYC details by hand. It was slow, repetitive and error-prone, and every client wanted the process worded and structured slightly differently.
+
+## What I built
+
+I designed and built the platform as the **only engineer**, from database design to UI, using AI agents throughout. It collects and verifies candidate data *before* onboarding starts, so the slow parts happen asynchronously instead of on day one.
+
+### Hybrid tenant isolation
+
+Each client gets its own subdomain and login, and either a schema in a shared database **or** a dedicated PostgreSQL database, chosen at onboarding. Encryption of selected sensitive fields is switched on per tenant.
+
+### Plug-in architecture
+
+The product is a common core plus modules that are switched on or off per client **through configuration, not custom code**. One codebase serves every client.
+
+### Zero-engineering client onboarding
+
+Adding a client is a **single API call**. Schema or database creation is queued in the background, so a tenant goes live without engineering work.
+
+### No-code form builder
+
+Each client configures its own tabs and fields in a React form builder. Display labels are kept separate from backend tracking keys, so clients can word forms their own way while the system tracks every field consistently.
+
+### AI-powered verification
+
+KYC and UAN plug-ins combine AI-based OCR with external government APIs. Verified data is checked against existing records and synced to multiple downstream systems.
+
+## Outcome
+
+- Live for **10 enterprise clients**, each with up to **500 associates**, and used for our own associates too
+- **5,000+ documents** verified automatically, cutting manual checks
+- New clients onboard with **no engineering effort**`,
+    role: 'Sole engineer: architecture, backend, frontend, AI integration',
+    techStack: ['NestJS', 'React', 'PostgreSQL', 'Kafka', 'Redis', 'AI OCR'],
+    featured: true,
+    sortOrder: 1,
+  },
+  {
+    slug: 'ai-driven-legacy-modernization',
+    title: 'AI-driven Legacy Modernization',
+    summary:
+      'Rebuilt a legacy .NET monolith into 20 NestJS microservices and 6 React micro-frontends, cut over module by module, with a spec-driven AI workflow that cut developer effort by 60%+.',
+    content: `## The problem
+
+A core business system ran as a server-rendered **.NET Framework monolith on SQL Server**. It was hard to change, slow under bulk workloads, and couldn't be replaced in one go because the business depended on it every day.
+
+## Approach
+
+### Incremental cutover
+
+As a core engineer, I helped rebuild it as **20 NestJS microservices** and **6 React micro-frontends** (Module Federation) on PostgreSQL, involved from design through phased rollout. Both systems ran in parallel and modules moved over **one at a time**, while a **sync layer I owned** kept old and new consistent.
+
+### Event-driven processing
+
+Kafka became the async layer between services and for bulk jobs. Calculation-heavy workflows were re-architected into event-driven services, with consumers running in parallel to process large batches much faster than the old synchronous flow.
+
+### Caching shared reference data
+
+A Redis cache for reference data shared across the parallel consumers cut database queries by **60–70%** during bulk runs and fixed the slowness users had been reporting.
+
+### Spec-driven AI development
+
+I made our AI workflow systematic: **legacy code → spec → implementation**. The spec is the single source of truth. AI agents derive the technical design, database schema, tests and code from it, and engineers review every step. Steering files and skills keep agents consistent across a multi-service workspace. The effort goes into the spec, not into the generated documents.
+
+## Outcome
+
+- Monolith replaced by **20 microservices** and **6 micro-frontends** without a big-bang cutover
+- Developer effort cut by **60%+** with spec-driven AI development, which I presented to the team
+- **60–70% fewer database queries** in bulk processing`,
+    role: 'Core engineer; owner of the sync layer and the spec-driven AI workflow',
+    techStack: [
+      '.NET',
+      'NestJS',
+      'React',
+      'Module Federation',
+      'PostgreSQL',
+      'Kafka',
+      'Debezium',
+      'Redis',
+    ],
+    featured: true,
+    sortOrder: 2,
+  },
   {
     slug: 'portfolio-platform',
     title: 'Portfolio & Blog Platform',
@@ -73,40 +195,16 @@ I wanted one place that shows what I build and what I think, without depending o
 - **Monorepo** with npm workspaces: \`apps/web\`, \`apps/api\` and \`packages/shared\`
 - **Shared contracts:** Zod schemas validate API input and give both apps the same types
 - **Layered API:** controller → service → repository, so each layer has one job
-- **Incremental static regeneration** on the frontend keeps pages fast without a cache layer
+- **Cache Components** on the frontend keep pages prerendered and fast while new content appears within minutes
 
 ## Outcome
 
 A small, predictable codebase that is easy to extend with new content types.`,
     role: 'Solo: design, backend, frontend',
     techStack: ['Next.js', 'NestJS', 'PostgreSQL', 'Prisma', 'Tailwind CSS', 'Zod'],
-    repoUrl: 'https://github.com/your-username/portfolio',
-    featured: true,
-    sortOrder: 1,
-    startedAt: new Date('2026-12-01'),
-  },
-  {
-    slug: 'example-saas-dashboard',
-    title: 'Example: SaaS Analytics Dashboard',
-    summary:
-      'Placeholder project. Replace with something you built, in one or two sentences focused on the outcome.',
-    content: `## Problem\n\nWhat was hard, and for whom?\n\n## Approach\n\nKey decisions and trade-offs.\n\n## Outcome\n\nNumbers, if you have them: latency, users, revenue, time saved.`,
-    role: 'Full-stack engineer',
-    techStack: ['React', 'Node.js', 'PostgreSQL'],
-    featured: true,
-    sortOrder: 2,
-    startedAt: new Date('2025-03-01'),
-    endedAt: new Date('2025-09-01'),
-  },
-  {
-    slug: 'example-cli-tool',
-    title: 'Example: Developer CLI Tool',
-    summary: 'Placeholder project. A small tool that saved your team time.',
-    content: `## Problem\n\n...\n\n## Approach\n\n...\n\n## Outcome\n\n...`,
-    techStack: ['TypeScript', 'Node.js'],
     featured: false,
     sortOrder: 3,
-    startedAt: new Date('2024-05-01'),
+    startedAt: new Date('2026-12-01'),
   },
 ];
 
@@ -142,14 +240,6 @@ An admin UI, an RSS feed, and view counts.`,
     tags: ['architecture', 'nextjs', 'nestjs'],
     status: 'PUBLISHED' as const,
     publishedAt: new Date('2026-12-04'),
-  },
-  {
-    slug: 'example-draft-post',
-    title: 'Example Draft Post',
-    excerpt: 'Drafts are stored but never shown publicly until their status is PUBLISHED.',
-    content: 'Work in progress.',
-    tags: ['meta'],
-    status: 'DRAFT' as const,
   },
 ];
 
