@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Single row describing the site owner.
+model Profile {
+  id          Int      @id @default(1)
+  name        String
+  headline    String
+  shortBio    String
+  longBio     String   @default("")
+  location    String?
+  email       String?
+  resumeUrl   String?
+  githubUrl   String?
+  linkedinUrl String?
+  twitterUrl  String?
+  skills      String[]
+  updatedAt   DateTime @updatedAt
+}
+
+model Experience {
+  id         Int       @id @default(autoincrement())
+  company    String
+  role       String
+  summary    String
+  highlights String[]
+  startDate  DateTime
+  endDate    DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([startDate])
+}
+
+model Project {
+  id            Int       @id @default(autoincrement())
+  slug          String    @unique
+  title         String
+  summary       String
+  content       String    @default("")
+  role          String?
+  techStack     String[]
+  repoUrl       String?
+  liveUrl       String?
+  coverImageUrl String?
+  featured      Boolean   @default(false)
+  sortOrder     Int       @default(0)
+  startedAt     DateTime?
+  endedAt       DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([featured, sortOrder])
+}
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model Post {
+  id           Int        @id @default(autoincrement())
+  slug         String     @unique
+  title        String
+  excerpt      String
+  content      String
+  tags         String[]
+  status       PostStatus @default(DRAFT)
+  canonicalUrl String?
+  mediumUrl    String?
+  hashnodeUrl  String?
+  publishedAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([status, publishedAt])
+}

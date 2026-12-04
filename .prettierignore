@@ -3,5 +3,5 @@ dist
 .next
 coverage
 package-lock.json
-apps/api/generated
+apps/api/src/generated
 apps/api/prisma/migrations
