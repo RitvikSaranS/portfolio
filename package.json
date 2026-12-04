@@ -1,0 +1,26 @@
+{
+  "name": "portfolio",
+  "private": true,
+  "description": "Personal portfolio and blog: Next.js frontend, NestJS API, PostgreSQL.",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run build -w @portfolio/shared && concurrently -n shared,api,web -c gray,magenta,cyan \"npm run dev -w @portfolio/shared\" \"npm run start:dev -w api\" \"npm run dev -w web\"",
+    "build": "npm run build -w @portfolio/shared && npm run build -w api && npm run build -w web",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "prettier": "^3.6.2"
+  }
+}
