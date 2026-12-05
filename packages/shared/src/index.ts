@@ -1,3 +1,4 @@
+export * from './auth.js';
 export * from './ai-summary.js';
 export * from './category.js';
 export * from './common.js';
