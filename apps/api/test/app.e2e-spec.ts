@@ -36,7 +36,7 @@ describe('API basics (e2e)', () => {
   });
 
   it.each(['/api/admin/projects', '/api/admin/posts', '/api/admin/categories'])(
-    'GET %s requires admin credentials',
+    'GET %s requires a session',
     async (url) => {
       await request(app.getHttpServer()).get(url).expect(401);
     },

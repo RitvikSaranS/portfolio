@@ -6,7 +6,7 @@ import { adminRequest, createTestApp, uniqueSlug } from './helpers.js';
 /** Spec 001, phase 1: visibility, series, categories and slug redirects. */
 describe('Content (e2e)', () => {
   let app: INestApplication<App>;
-  let admin: ReturnType<typeof adminRequest>;
+  let admin: Awaited<ReturnType<typeof adminRequest>>;
   const publicGet = (url: string) => request(app.getHttpServer()).get(url);
   const created = { projects: [] as number[], posts: [] as number[], categories: [] as number[] };
 
@@ -45,13 +45,14 @@ describe('Content (e2e)', () => {
 
   beforeAll(async () => {
     app = await createTestApp();
-    admin = adminRequest(app);
+    admin = await adminRequest(app);
   });
 
   afterAll(async () => {
     for (const id of created.posts) await admin.delete(`/api/admin/posts/${id}`);
     for (const id of created.projects) await admin.delete(`/api/admin/projects/${id}`);
     for (const id of created.categories) await admin.delete(`/api/admin/categories/${id}`);
+    await admin.cleanup();
     await app.close();
   });
 

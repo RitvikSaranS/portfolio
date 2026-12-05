@@ -112,3 +112,54 @@ model SlugRedirect {
 
   @@unique([entity, fromSlug])
 }
+
+/// The single admin. Created with `npm run admin:create -w api`; there is no sign-up.
+model User {
+  id           Int       @id @default(autoincrement())
+  username     String    @unique
+  /// Where sign-in alerts go.
+  email        String
+  /// argon2id. Null means password sign-in is off.
+  passwordHash String?
+  /// The Google account allowed to sign in, used to link it on the first Google sign-in.
+  googleEmail  String?
+  /// Google's permanent account id. Once linked, only this account is accepted.
+  googleSub    String?   @unique
+  failedLogins Int       @default(0)
+  lastFailedAt DateTime?
+  lockedUntil  DateTime?
+  sessions     Session[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Session {
+  /// SHA-256 of the cookie token; the token itself is never stored.
+  id         String   @id
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "google" or "password"
+  method     String
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  /// Absolute expiry (30 days after sign-in).
+  expiresAt  DateTime
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  action    String
+  entity    String?
+  entityId  Int?
+  ip        String?
+  userAgent String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

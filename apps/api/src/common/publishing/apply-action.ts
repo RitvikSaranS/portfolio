@@ -19,3 +19,10 @@ export function applyPublishActionOrThrow(
     throw error;
   }
 }
+
+/** Audit action names for each visibility change. */
+export const VISIBILITY_AUDIT: Record<PublishAction['action'], string> = {
+  draft: 'UNPUBLISH',
+  publish: 'PUBLISH',
+  schedule: 'SCHEDULE',
+};

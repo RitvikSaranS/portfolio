@@ -13,6 +13,9 @@ import {
   type PublishAction,
   type UpdatePostInput,
 } from '@portfolio/shared';
+import type { Request } from 'express';
+import { Audited } from '../audit/audited.decorator.js';
+import { VISIBILITY_AUDIT } from '../common/publishing/apply-action.js';
 import { AdminOnly } from '../common/decorators/admin-only.decorator.js';
 import { PostsService } from './posts.service.js';
 
@@ -35,11 +38,13 @@ export class AdminPostsController {
   }
 
   @Post()
+  @Audited({ entity: 'post', action: 'CREATE' })
   create(@Body({ schema: createPostSchema }) input: CreatePostInput): Promise<AdminPost> {
     return this.postsService.create(input);
   }
 
   @Patch(':id')
+  @Audited({ entity: 'post', action: 'UPDATE' })
   update(
     @Param('id', { schema: idSchema }) id: number,
     @Body({ schema: updatePostSchema }) input: UpdatePostInput,
@@ -50,6 +55,10 @@ export class AdminPostsController {
   /** Save as draft, publish now, or schedule. */
   @Post(':id/visibility')
   @HttpCode(200)
+  @Audited({
+    entity: 'post',
+    action: (request: Request) => VISIBILITY_AUDIT[(request.body as PublishAction).action],
+  })
   changeVisibility(
     @Param('id', { schema: idSchema }) id: number,
     @Body({ schema: publishActionSchema }) action: PublishAction,
@@ -58,6 +67,7 @@ export class AdminPostsController {
   }
 
   @Delete(':id')
+  @Audited({ entity: 'post', action: 'DELETE' })
   @HttpCode(204)
   remove(@Param('id', { schema: idSchema }) id: number): Promise<void> {
     return this.postsService.remove(id);

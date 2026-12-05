@@ -1,5 +1,7 @@
 import { UseGuards, applyDecorators } from '@nestjs/common';
-import { ApiKeyGuard } from '../guards/api-key.guard.js';
+import { Throttle } from '@nestjs/throttler';
+import { SessionGuard } from '../../auth/session.guard.js';
 
-/** Marks a route as a write operation that requires the admin API key. */
-export const AdminOnly = () => applyDecorators(UseGuards(ApiKeyGuard));
+/** Admin routes: a valid session is required; 120 requests a minute (spec 001, 11.6). */
+export const AdminOnly = () =>
+  applyDecorators(UseGuards(SessionGuard), Throttle({ default: { limit: 120, ttl: 60_000 } }));

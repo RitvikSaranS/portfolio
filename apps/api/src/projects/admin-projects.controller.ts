@@ -14,6 +14,9 @@ import {
   type PublishAction,
   type UpdateProjectInput,
 } from '@portfolio/shared';
+import type { Request } from 'express';
+import { Audited } from '../audit/audited.decorator.js';
+import { VISIBILITY_AUDIT } from '../common/publishing/apply-action.js';
 import { AdminOnly } from '../common/decorators/admin-only.decorator.js';
 import { ProjectsService } from './projects.service.js';
 
@@ -36,11 +39,13 @@ export class AdminProjectsController {
   }
 
   @Post()
+  @Audited({ entity: 'project', action: 'CREATE' })
   create(@Body({ schema: createProjectSchema }) input: CreateProjectInput): Promise<AdminProject> {
     return this.projectsService.create(input);
   }
 
   @Patch(':id')
+  @Audited({ entity: 'project', action: 'UPDATE' })
   update(
     @Param('id', { schema: idSchema }) id: number,
     @Body({ schema: updateProjectSchema }) input: UpdateProjectInput,
@@ -51,6 +56,10 @@ export class AdminProjectsController {
   /** Save as draft, publish now, or schedule. */
   @Post(':id/visibility')
   @HttpCode(200)
+  @Audited({
+    entity: 'project',
+    action: (request: Request) => VISIBILITY_AUDIT[(request.body as PublishAction).action],
+  })
   changeVisibility(
     @Param('id', { schema: idSchema }) id: number,
     @Body({ schema: publishActionSchema }) action: PublishAction,
@@ -60,6 +69,7 @@ export class AdminProjectsController {
 
   /** Deletes the project and its series posts; returns the posts deleted with it. */
   @Delete(':id')
+  @Audited({ entity: 'project', action: 'DELETE' })
   remove(@Param('id', { schema: idSchema }) id: number): Promise<DeletedProject> {
     return this.projectsService.remove(id);
   }

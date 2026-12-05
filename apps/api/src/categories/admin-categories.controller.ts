@@ -9,6 +9,7 @@ import {
   type MergeCategoryInput,
   type UpdateCategoryInput,
 } from '@portfolio/shared';
+import { Audited } from '../audit/audited.decorator.js';
 import { AdminOnly } from '../common/decorators/admin-only.decorator.js';
 import { CategoriesService } from './categories.service.js';
 
@@ -23,6 +24,7 @@ export class AdminCategoriesController {
   }
 
   @Post()
+  @Audited({ entity: 'category', action: 'CREATE' })
   create(
     @Body({ schema: createCategorySchema }) input: CreateCategoryInput,
   ): Promise<AdminCategory> {
@@ -30,6 +32,7 @@ export class AdminCategoriesController {
   }
 
   @Patch(':id')
+  @Audited({ entity: 'category', action: 'UPDATE' })
   update(
     @Param('id', { schema: idSchema }) id: number,
     @Body({ schema: updateCategorySchema }) input: UpdateCategoryInput,
@@ -38,12 +41,14 @@ export class AdminCategoriesController {
   }
 
   @Delete(':id')
+  @Audited({ entity: 'category', action: 'DELETE' })
   @HttpCode(204)
   remove(@Param('id', { schema: idSchema }) id: number): Promise<void> {
     return this.categoriesService.remove(id);
   }
 
   @Post(':id/merge')
+  @Audited({ entity: 'category', action: 'MERGE' })
   @HttpCode(200)
   merge(
     @Param('id', { schema: idSchema }) id: number,
