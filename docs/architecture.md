@@ -2,7 +2,7 @@
 
 > **Status:** describes the system **as it is today**. Keep it in sync with the code: when a spec in [`specs/`](specs/) is implemented, update this file in the same change.
 >
-> Last updated: 2026-12-05 ([Spec 001](specs/001-admin-cms.md) phases 1–5: categories, publishing states, series, static pages, public site, reading experience, authentication, admin UI, media, scheduling, preview links).
+> Last updated: 2026-12-05 ([Spec 001](specs/001-admin-cms.md) phases 1–6: categories, publishing states, series, static pages, public site, reading experience, authentication, admin UI, media, scheduling, preview links, newsletter and email).
 
 ## 1. Overview
 
@@ -42,7 +42,7 @@ portfolio/
 ├─ docker-compose.yml      local Postgres, S3 (RustFS) and email catcher (Mailpit)
 ├─ CLAUDE.md               conventions for humans and AI agents
 ├─ docs/                   this file + specs
-├─ packages/shared/src/    common · publishing · category · project · post · redirect · ai-summary · auth · media · preview · cache-tags
+├─ packages/shared/src/    common · publishing · category · project · post · redirect · ai-summary · auth · media · preview · newsletter · cache-tags
 ├─ apps/api/
 │  ├─ prisma/              schema.prisma · migrations/ · seed.ts
 │  ├─ prisma7.config.ts    Prisma CLI config (schema path, DATABASE_URL)
@@ -59,6 +59,8 @@ portfolio/
 │  ├─ src/media/           S3 storage, uploads, /media and /resume redirects
 │  ├─ src/launch/          launch processor (scheduled items going live) + website cache refresh
 │  ├─ src/preview/         private preview links
+│  ├─ src/email/           outbox, sender (SMTP or SES), React Email templates
+│  ├─ src/newsletter/      subscribers, double opt-in, announcements
 │  ├─ scripts/             create-admin.ts (npm run admin:create)
 │  └─ test/                e2e tests
 └─ apps/web/src/
@@ -114,27 +116,33 @@ A visitor opens `/projects/multi-tenant-onboarding-saas`:
 
 Public controllers are read-only and return **live** items only. Admin controllers are separate classes under `/api/admin`, so drafts can't leak through a forgotten condition.
 
-| Method                      | Route                                                       | Auth    | Notes                                                                     |
-| --------------------------- | ----------------------------------------------------------- | ------- | ------------------------------------------------------------------------- |
-| GET                         | `/api/health`                                               |         |                                                                           |
-| GET                         | `/api/projects`                                             |         | `?type&tech&q&featured&page&limit` (`tech`: slugs, match all)             |
-| GET                         | `/api/projects/counts`                                      |         | Live projects per type                                                    |
-| GET                         | `/api/projects/:slug`                                       |         | Adds key results, `hasAiSummary`, the live series in part order           |
-| GET                         | `/api/posts`                                                |         | `?tech&q&project&page&limit`                                              |
-| GET                         | `/api/posts/:slug`                                          |         | Adds `hasAiSummary` and `series` (part N of M, previous/next)             |
-| GET                         | `/api/{projects,posts}/:slug/ai-summary`                    |         | The saved summary, loaded on click                                        |
-| GET                         | `/api/categories[/:slug]`                                   |         | With live counts; empty categories hidden                                 |
-| GET                         | `/api/redirects/:entity/:slug`                              |         | New slug for an old one                                                   |
-| GET / POST                  | `/api/admin/{projects,posts}`                               | session | `?state=draft\|scheduled\|live&q`                                         |
-| GET / PATCH / DELETE        | `/api/admin/{projects,posts}/:id`                           | session | Deleting a project deletes its series posts and lists them                |
-| POST                        | `/api/admin/{projects,posts}/:id/visibility`                | session | `{ action: draft \| publish \| schedule, publishAt? }`                    |
-| GET / POST / PATCH / DELETE | `/api/admin/categories[/:id]`, POST `…/:id/merge`           | session | Deleting a category in use → 409; merge instead                           |
-| POST                        | `/api/admin/{projects,posts}/:id/preview-link[/revoke]`     | session | A signed 7-day link / bump `previewVersion` to revoke all                 |
-| GET                         | `/api/preview/:entity/:id?token=`                           |         | The saved draft/scheduled item if the token is valid; `no-store`          |
-| POST                        | `/api/admin/media/uploads`, `/api/admin/media/:id/complete` | session | Presigned S3 POST, then a check that S3 has the file                      |
-| GET / PATCH / DELETE        | `/api/admin/media[/:id]`                                    | session | `?kind=IMAGE\|RESUME`; PATCH edits alt text                               |
-| GET                         | `/api/media/*key`                                           |         | 302 to a 1-hour presigned GET; `Cache-Control: max-age=600`               |
-| GET                         | `/api/resume`, `/api/resume/info`                           |         | 302 to the newest resume (inline, friendly filename) / whether one exists |
+| Method                      | Route                                                        | Auth    | Notes                                                                     |
+| --------------------------- | ------------------------------------------------------------ | ------- | ------------------------------------------------------------------------- |
+| GET                         | `/api/health`                                                |         |                                                                           |
+| GET                         | `/api/projects`                                              |         | `?type&tech&q&featured&page&limit` (`tech`: slugs, match all)             |
+| GET                         | `/api/projects/counts`                                       |         | Live projects per type                                                    |
+| GET                         | `/api/projects/:slug`                                        |         | Adds key results, `hasAiSummary`, the live series in part order           |
+| GET                         | `/api/posts`                                                 |         | `?tech&q&project&page&limit`                                              |
+| GET                         | `/api/posts/:slug`                                           |         | Adds `hasAiSummary` and `series` (part N of M, previous/next)             |
+| GET                         | `/api/{projects,posts}/:slug/ai-summary`                     |         | The saved summary, loaded on click                                        |
+| GET                         | `/api/categories[/:slug]`                                    |         | With live counts; empty categories hidden                                 |
+| GET                         | `/api/redirects/:entity/:slug`                               |         | New slug for an old one                                                   |
+| GET / POST                  | `/api/admin/{projects,posts}`                                | session | `?state=draft\|scheduled\|live&q`                                         |
+| GET / PATCH / DELETE        | `/api/admin/{projects,posts}/:id`                            | session | Deleting a project deletes its series posts and lists them                |
+| POST                        | `/api/admin/{projects,posts}/:id/visibility`                 | session | `{ action: draft \| publish \| schedule, publishAt? }`                    |
+| GET / POST / PATCH / DELETE | `/api/admin/categories[/:id]`, POST `…/:id/merge`            | session | Deleting a category in use → 409; merge instead                           |
+| POST                        | `/api/admin/{projects,posts}/:id/preview-link[/revoke]`      | session | A signed 7-day link / bump `previewVersion` to revoke all                 |
+| GET                         | `/api/preview/:entity/:id?token=`                            |         | The saved draft/scheduled item if the token is valid; `no-store`          |
+| POST                        | `/api/admin/media/uploads`, `/api/admin/media/:id/complete`  | session | Presigned S3 POST, then a check that S3 has the file                      |
+| GET / PATCH / DELETE        | `/api/admin/media[/:id]`                                     | session | `?kind=IMAGE\|RESUME`; PATCH edits alt text                               |
+| GET                         | `/api/media/*key`                                            |         | 302 to a 1-hour presigned GET; `Cache-Control: max-age=600`               |
+| POST                        | `/api/newsletter/subscribe`                                  |         | `{ email, website }` (honeypot); always 202; 5/hour per IP                |
+| POST                        | `/api/newsletter/confirm`, `/api/newsletter/unsubscribe`     |         | `{ token }`; confirm is single-use, 48 hours                              |
+| POST                        | `/api/newsletter/unsubscribe/one-click?token=`               |         | RFC 8058 one-click (form-encoded POST from mail clients)                  |
+| POST                        | `/api/admin/{projects,posts}/:id/test-email`                 | session | The announcement, to the owner only, subject `[TEST]`                     |
+| GET / DELETE                | `/api/admin/subscribers[/:id]`, `…/counts`, `…/export` (CSV) | session |                                                                           |
+| GET                         | `/api/admin/emails`                                          | session | The outbox: queued, sent, failed                                          |
+| GET                         | `/api/resume`, `/api/resume/info`                            |         | 302 to the newest resume (inline, friendly filename) / whether one exists |
 
 | GET | `/api/auth/providers`, `/api/auth/google`, `/api/auth/google/callback` | | Google sign-in (section 4.5) |
 | POST | `/api/auth/login`, `/api/auth/logout`, `/api/auth/logout-all`, `/api/auth/password` | login: none | |
@@ -153,6 +161,8 @@ List responses use the `Paginated<T>` envelope: `{ items, page, limit, total, to
 | `SlugRedirect`                | Old slugs of live items | Written in the same transaction as the slug change                                           |
 | `Media`                       | Files in S3             | `kind` IMAGE/RESUME, server-generated `key`, `status` PENDING→READY, size, dimensions, alt   |
 | `User`, `Session`, `AuditLog` | Sign-in                 | See 4.5                                                                                      |
+| `Subscriber`                  | Newsletter              | `email`, `status` PENDING/ACTIVE/UNSUBSCRIBED, consent time and IP, confirmation token hash  |
+| `EmailOutbox`                 | Every email sent        | Unique `dedupeKey`, template + payload, status QUEUED/SENT/FAILED, attempts, next attempt    |
 
 Projects and posts have an optional `coverImageId` (deleting the image clears it).
 
@@ -190,6 +200,15 @@ Rules:
 
 `/preview/{post|project}/<id>?token=<expiry>.<hmac>`: an HMAC-SHA256 (`PREVIEW_TOKEN_SECRET`) of the entity, id, `previewVersion` and expiry (7 days). Nothing is stored; "Revoke links" bumps `previewVersion`.
 
+### 4.9 Newsletter and email
+
+- **Double opt-in:** subscribe → confirmation email with a random token (only its SHA-256 is stored; 48 hours; single use) → the confirm page's **button** (email scanners open links, so opening alone does nothing) → ACTIVE + welcome email. The reply to `subscribe` is the same for every address; a filled honeypot is ignored; at most one confirmation per address per 10 minutes; unconfirmed addresses are deleted after 7 days.
+- **Unsubscribe:** every newsletter email links to `/newsletter/unsubscribe?token=` (`<id>.<HMAC>` with `NEWSLETTER_TOKEN_SECRET`) and carries `List-Unsubscribe` + `List-Unsubscribe-Post: List-Unsubscribe=One-Click`. Unsubscribed addresses are kept so they're never emailed again.
+- **Announcements:** a launch listener queues one email per active subscriber when a post or project first goes live (if "Email subscribers" is on), keyed `announce:<entity>:<id>:sub:<id>`. The email is a teaser: cover, title, TL;DR or summary, and a link.
+- **Sign-in alert:** every successful password sign-in emails the owner.
+- **Outbox:** everything is queued in `EmailOutbox` first; a job sends due emails every 10 seconds in batches of 20 and retries failures after 1 m, 5 m, 30 m, 2 h and 12 h before marking them FAILED. `EmailSender` is one interface with a nodemailer transport chosen by `EMAIL_PROVIDER`: `smtp` (Mailpit, inbox at http://localhost:8025) or `ses` (Amazon SES v2 with the server's IAM role). From `newsletter@ritviksaran.dev`, Reply-To `hello@ritviksaran.dev`.
+- **Templates** are React Email components in `src/email/templates/` (HTML + plain text).
+
 ## 5. Website (`apps/web`)
 
 ### 5.1 Data and caching
@@ -201,25 +220,26 @@ Rules:
 
 ### 5.2 Routes
 
-| URL                                           | Rendering                                                  | Content                                                                      |
-| --------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `/`                                           | Static (cached)                                            | Availability banner, hero, skills, featured projects, latest posts           |
-| `/projects`                                   | Static shell; results stream in (they read `searchParams`) | All / Professional / Personal tabs, technology filter, search as you type    |
-| `/projects/[slug]`                            | Prerendered for known slugs; unknown slugs stream in       | Key results, AI summary, case study with table of contents, series           |
-| `/blog`                                       | Like `/projects`                                           | Technology filter and search                                                 |
-| `/blog/[slug]`                                | Like `/projects/[slug]`                                    | TL;DR, AI summary, table of contents, reading progress, series navigation    |
-| `/tech/[slug]`                                | Prerendered per category                                   | Projects and posts using one technology                                      |
-| `/about`, `/contact`                          | Static (`content/site.ts`)                                 | Bio, experience, skills / email (mail app + Copy), LinkedIn, GitHub          |
-| `/rss.xml`, `/sitemap.xml`                    | Static (cached)                                            | 20 latest posts / every public URL                                           |
-| `opengraph-image` (root, project, post, tech) | Generated on request                                       | 1200×630 link-preview images (`lib/og.tsx`); the cover image instead, if set |
-| `/preview/[entity]/[id]?token=`               | Dynamic, `noindex`, never cached                           | A draft or scheduled item with a "not published yet" banner                  |
-| `/media/*`, `/resume`                         | Rewritten to the API                                       | Redirects to short-lived S3 URLs                                             |
-| `/admin/login`                                | Static shell                                               | Google button (if configured) and password form                              |
-| `/admin/*`                                    | Dynamic (reads the session cookie)                         | Dashboard, projects, posts, technologies, media, resume, security            |
+| URL                                              | Rendering                                                  | Content                                                                        |
+| ------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `/`                                              | Static (cached)                                            | Availability banner, hero, skills, featured projects, latest posts             |
+| `/projects`                                      | Static shell; results stream in (they read `searchParams`) | All / Professional / Personal tabs, technology filter, search as you type      |
+| `/projects/[slug]`                               | Prerendered for known slugs; unknown slugs stream in       | Key results, AI summary, case study with table of contents, series             |
+| `/blog`                                          | Like `/projects`                                           | Technology filter and search                                                   |
+| `/blog/[slug]`                                   | Like `/projects/[slug]`                                    | TL;DR, AI summary, table of contents, reading progress, series navigation      |
+| `/tech/[slug]`                                   | Prerendered per category                                   | Projects and posts using one technology                                        |
+| `/about`, `/contact`                             | Static (`content/site.ts`)                                 | Bio, experience, skills / email (mail app + Copy), LinkedIn, GitHub            |
+| `/rss.xml`, `/sitemap.xml`                       | Static (cached)                                            | 20 latest posts / every public URL                                             |
+| `opengraph-image` (root, project, post, tech)    | Generated on request                                       | 1200×630 link-preview images (`lib/og.tsx`); the cover image instead, if set   |
+| `/preview/[entity]/[id]?token=`                  | Dynamic, `noindex`, never cached                           | A draft or scheduled item with a "not published yet" banner                    |
+| `/newsletter/confirm`, `/newsletter/unsubscribe` | Dynamic, `noindex`                                         | A button that confirms or unsubscribes (with a subscribe-again form)           |
+| `/media/*`, `/resume`                            | Rewritten to the API                                       | Redirects to short-lived S3 URLs                                               |
+| `/admin/login`                                   | Static shell                                               | Google button (if configured) and password form                                |
+| `/admin/*`                                       | Dynamic (reads the session cookie)                         | Dashboard, projects, posts, technologies, media, subscribers, resume, security |
 
 - Filters live in the URL (`?type=professional&tech=kafka,nestjs&q=saas`), so a filtered view can be shared. Selecting several technologies narrows the results (AND).
 - `/blog/tags/:tag` redirects (308) to `/tech/:tag` (`next.config.ts`). A renamed project or post redirects from its old slug (`permanentRedirect` after `/api/redirects`).
-- `next.config.ts` rewrites `/api/auth/*`, `/api/{projects,posts}/:slug/ai-summary`, `/media/*` and `/resume` to the API, so the browser stays on the site's origin. In production Caddy routes `/api/*` straight to the API.
+- `next.config.ts` rewrites `/api/auth/*`, `/api/newsletter/*`, `/api/{projects,posts}/:slug/ai-summary`, `/media/*` and `/resume` to the API, so the browser stays on the site's origin. In production Caddy routes `/api/*` straight to the API.
 
 Dynamic routes await `params` and `searchParams` inside `<Suspense>`. An unknown slug renders the not-found UI with `noindex`, but HTTP status 200 (a side effect of streaming).
 
