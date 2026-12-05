@@ -15,6 +15,7 @@ import {
   type PresignedUpload,
   type PreviewLink,
   type PublishAction,
+  type TestEmailResult,
   type UpdateCategoryInput,
   type UploadRequest,
 } from '@portfolio/shared';
@@ -105,6 +106,15 @@ export async function revokePreviewLinks(entity: Entity, id: number): Promise<Ac
   });
 }
 
+export async function sendTestEmail(
+  entity: Entity,
+  id: number,
+): Promise<ActionResult<TestEmailResult>> {
+  return run(() =>
+    adminFetch<TestEmailResult>(`/admin/${entity}/${id}/test-email`, { method: 'POST' }),
+  );
+}
+
 // ---- Categories ----
 
 export async function createCategory(
@@ -165,6 +175,15 @@ export async function deleteMedia(id: number): Promise<ActionResult> {
     await adminFetch(`/admin/media/${id}`, { method: 'DELETE' });
     return undefined;
   }, [...CONTENT_TAGS, cacheTags.resume]);
+}
+
+// ---- Subscribers ----
+
+export async function deleteSubscriber(id: number): Promise<ActionResult> {
+  return run(async () => {
+    await adminFetch(`/admin/subscribers/${id}`, { method: 'DELETE' });
+    return undefined;
+  });
 }
 
 // ---- Account and security ----

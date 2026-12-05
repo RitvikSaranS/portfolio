@@ -9,6 +9,7 @@ const ITEMS = [
   { href: '/admin/posts', label: 'Posts' },
   { href: '/admin/categories', label: 'Technologies' },
   { href: '/admin/media', label: 'Media' },
+  { href: '/admin/subscribers', label: 'Subscribers' },
   { href: '/admin/settings', label: 'Resume' },
   { href: '/admin/security', label: 'Security' },
 ];

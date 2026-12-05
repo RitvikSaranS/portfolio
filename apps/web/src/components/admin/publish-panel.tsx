@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { MIN_SCHEDULE_LEAD_MS, type ContentState, type PublishAction } from '@portfolio/shared';
 import { CopyButton } from '@/components/copy-button';
-import { createPreviewLink, revokePreviewLinks } from '@/lib/admin/actions';
+import { createPreviewLink, revokePreviewLinks, sendTestEmail } from '@/lib/admin/actions';
 import { Button, StateBadge, formatDateTime, inputClass } from './ui';
 
 const IST = 'Asia/Kolkata';
@@ -75,6 +75,12 @@ export function PublishPanel({
     const result = await createPreviewLink(entity, id);
     if (result.ok) setPreview(result.data);
     else setMessage(result.error);
+  }
+
+  async function testEmail() {
+    if (!id) return;
+    const result = await sendTestEmail(entity, id);
+    setMessage(result.ok ? `Test email sent to ${result.data.to}.` : result.error);
   }
 
   async function revokePreviews() {
@@ -176,7 +182,21 @@ export function PublishPanel({
               )}
             </div>
           )}
-          {message && <p className="text-xs text-muted">{message}</p>}
+          <div className="flex flex-col gap-1.5 border-t border-border pt-4">
+            <h3 className="font-medium">Announcement email</h3>
+            <div>
+              <Button onClick={testEmail}>Send test to me</Button>
+            </div>
+            <span className="text-xs text-muted">
+              Subscribers get it once, when this first goes live (if &quot;Email subscribers&quot;
+              is on).
+            </span>
+          </div>
+          {message && (
+            <p role="status" className="text-xs text-muted">
+              {message}
+            </p>
+          )}
           <div className="border-t border-border pt-4">
             <Button variant="danger" disabled={busy} onClick={onDelete}>
               Delete…

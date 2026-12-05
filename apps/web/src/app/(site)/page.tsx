@@ -3,6 +3,7 @@ import { AvailabilityBanner } from '@/components/availability-banner';
 import { Container } from '@/components/container';
 import { PostList } from '@/components/post-card';
 import { ProjectCard } from '@/components/project-card';
+import { NewsletterCard } from '@/components/newsletter-form';
 import { Section } from '@/components/section';
 import { SocialLinks } from '@/components/social-links';
 import { TagList } from '@/components/tag-list';
@@ -58,6 +59,10 @@ export default async function HomePage() {
       <Section title="Latest writing" action={{ href: '/blog', label: 'All posts' }}>
         <PostList posts={posts} />
       </Section>
+
+      <div className="mt-12">
+        <NewsletterCard />
+      </div>
     </Container>
   );
 }

@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
     return [
       // Sign-in: the session cookie is set on this site's origin (first-party).
       { source: '/api/auth/:path*', destination: `${API_URL}/auth/:path*` },
+      // Newsletter signup, confirm and unsubscribe (including mail clients' one-click POST).
+      { source: '/api/newsletter/:path*', destination: `${API_URL}/newsletter/:path*` },
       {
         source: '/api/:entity(projects|posts)/:slug/ai-summary',
         destination: `${API_URL}/:entity/:slug/ai-summary`,

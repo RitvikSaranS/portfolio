@@ -3,6 +3,7 @@ import { CategoryList } from '@/components/category-list';
 import { CoverImage } from '@/components/cover-image';
 import { ExternalLink } from '@/components/external-link';
 import { Markdown } from '@/components/markdown';
+import { NewsletterCard } from '@/components/newsletter-form';
 import { formatDate } from '@/lib/format';
 import { extractHeadings } from '@/lib/markdown/headings';
 import { AiSummary } from './ai-summary';
@@ -63,6 +64,11 @@ export function PostArticle({ post, preview = false }: { post: PostDetail; previ
           </footer>
         )}
         {post.series && <SeriesNav series={post.series} />}
+        {!preview && (
+          <div className="mt-12">
+            <NewsletterCard />
+          </div>
+        )}
       </WithToc>
     </article>
   );

@@ -21,10 +21,10 @@ export class AdminApiError extends Error {
  * Calls an admin API route as the signed-in admin, forwarding the browser's
  * session cookie. Never cached. A missing or expired session goes to the login page.
  */
-export async function adminFetch<T>(
+export async function adminRequest(
   path: string,
   init: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown } = {},
-): Promise<T> {
+): Promise<Response> {
   const incoming = await headers();
   const response = await fetch(`${API_URL}${path}`, {
     method: init.method ?? 'GET',
@@ -40,6 +40,15 @@ export async function adminFetch<T>(
   });
   if (response.status === 401) redirect('/admin/login');
   if (!response.ok) throw new AdminApiError(response.status, await errorMessage(response));
+  return response;
+}
+
+/** adminRequest for JSON (or 204) responses. */
+export async function adminFetch<T>(
+  path: string,
+  init: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown } = {},
+): Promise<T> {
+  const response = await adminRequest(path, init);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
