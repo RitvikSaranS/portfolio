@@ -1,16 +1,20 @@
 # Spec 001: Admin CMS, publishing, newsletter, media and sign-in
 
-|               |                                                        |
-| ------------- | ------------------------------------------------------ |
-| **Status**    | v4, decisions resolved; awaiting the go-ahead to build |
-| **Owner**     | Ritvik                                                 |
-| **Created**   | 2026-12-05                                             |
-| **Builds on** | [Architecture](../architecture.md)                     |
-| **Domain**    | `ritviksaran.dev`                                      |
-| **Decisions** | [Section 16](#16-decisions)                            |
+|               |                                           |
+| ------------- | ----------------------------------------- |
+| **Status**    | v4.1, built (phases 1–7); deployment next |
+| **Owner**     | Ritvik                                    |
+| **Created**   | 2026-12-05                                |
+| **Builds on** | [Architecture](../architecture.md)        |
+| **Domain**    | `ritviksaran.dev`                         |
+| **Decisions** | [Section 16](#16-decisions)               |
 
 **Changelog**
 
+- v4.1 (2026-12-05), during the build:
+  - The website's server-side API requests carry the shared `INTERNAL_SECRET` and are exempt from per-IP rate limits (they all come from one IP).
+  - The CSP allows images from any https host (posts may embed them), not only the bucket.
+  - Posts can be imported from Markdown with front matter ([writing guide](../writing-guide.md)).
 - v4 (2026-12-05):
   - Google is the primary, one-click sign-in; authenticator codes removed; sessions last up to 30 days; email alert on password sign-in.
   - Phone number removed from Contact.
@@ -704,7 +708,7 @@ Tokens are never put in `localStorage` or readable by JavaScript.
   - S3 uploads, which go to S3 directly and are restricted by the presigned policy
 - Admin writes go through Next.js **Server Actions**, which check the origin themselves.
 - **Next.js rewrites** `/api/auth/*`, `/api/newsletter/*`, `/api/*/:slug/ai-summary`, `/media/*`, `/resume` and `/preview/*` to the API. The browser only talks to `ritviksaran.dev`, and the cookie is first-party.
-- `/internal/revalidate` requires `REVALIDATE_SECRET`.
+- `/internal/revalidate` requires `INTERNAL_SECRET` (shared by the website and the API). The website also sends it on its own server-side API requests, which are exempt from per-IP rate limits: they all come from one IP.
 
 ### 11.6 Rate limits (per IP, `@nestjs/throttler`)
 
@@ -717,10 +721,12 @@ Tokens are never put in `localStorage` or readable by JavaScript.
 | `/admin/*` (incl. uploads)            | 120 per minute                                       |
 | Public reads, `/media/*`              | 300 per minute                                       |
 
+The website's own server requests (header `x-internal-secret` = `INTERNAL_SECRET`) are exempt: every visitor's page render comes from the website's one IP.
+
 ### 11.7 Headers and content safety
 
 - **API:** helmet.
-- **Web:** Content-Security-Policy (images allowed from self and the S3 bucket host), `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, HSTS (`.dev` is HTTPS-only anyway).
+- **Web:** Content-Security-Policy (static, so pages stay cached; images from self, the S3 bucket and any https host, since posts may embed them; uploads only to the bucket), `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, HSTS (`.dev` is HTTPS-only anyway).
 - Markdown renders with raw HTML disabled, and email templates escape all content.
 - No SVG uploads.
 - Admin and preview pages are never cached (`Cache-Control: no-store`).
@@ -742,7 +748,7 @@ Time, IP and user agent for:
 | `EMAIL_PROVIDER` (`smtp`\|`ses`), `EMAIL_FROM`, `EMAIL_REPLY_TO`, `SMTP_URL` (dev) | Email                                                      |
 | `AWS_REGION`, `S3_BUCKET`, `S3_ENDPOINT` (dev only)                                | SES and S3; production credentials come from the IAM role  |
 | `NEWSLETTER_TOKEN_SECRET`, `PREVIEW_TOKEN_SECRET`                                  | Sign unsubscribe and preview tokens                        |
-| `WEB_INTERNAL_URL`, `REVALIDATE_SECRET`                                            | Launch processor → website cache refresh                   |
+| `WEB_INTERNAL_URL`, `INTERNAL_SECRET`                                              | Launch processor → website cache refresh; website → API    |
 | `DEFAULT_TIMEZONE`                                                                 | Scheduling fallback, default `Asia/Kolkata`                |
 
 `ADMIN_API_KEY` is **removed**.
@@ -885,69 +891,69 @@ The name and group, then "Projects using it" and "Posts about it". Prerendered f
 
 **Content and data**
 
-- [ ] AC1. Existing projects and posts survive the migration with their dates; old technologies and tags become categories.
-- [ ] AC2. 🔒 A draft or scheduled item is never returned publicly: by slug, list, series, tech page, AI summary, RSS or sitemap.
-- [ ] AC3. Two posts can't share a part number in one project (409).
-- [ ] AC4. Deleting a project deletes its series posts; the confirmation lists them first.
-- [ ] AC5. A category in use can't be deleted; merging moves all its links.
-- [ ] AC6. After a live item's slug changes, the old URL redirects (308) to the new one.
+- [x] AC1. Existing projects and posts survive the migration with their dates; old technologies and tags become categories.
+- [x] AC2. 🔒 A draft or scheduled item is never returned publicly: by slug, list, series, tech page, AI summary, RSS or sitemap.
+- [x] AC3. Two posts can't share a part number in one project (409).
+- [x] AC4. Deleting a project deletes its series posts; the confirmation lists them first.
+- [x] AC5. A category in use can't be deleted; merging moves all its links.
+- [x] AC6. After a live item's slug changes, the old URL redirects (308) to the new one.
 
 **Public site**
 
-- [ ] AC7. `/projects?type=professional&tech=kafka` shows only matching live projects, and the URL reproduces the view when shared.
-- [ ] AC8. Searching on Projects narrows the list without a full page reload.
-- [ ] AC9. A project page lists its series in part order; a post page shows "Part N of M" with working previous/next links.
-- [ ] AC10. `/tech/nestjs` lists every live project and post using NestJS.
-- [ ] AC11. The Contact page has no phone number; the email link opens the mail app; Copy works.
-- [ ] AC12. Home, About and Contact don't call the API for their text.
+- [x] AC7. `/projects?type=professional&tech=kafka` shows only matching live projects, and the URL reproduces the view when shared.
+- [x] AC8. Searching on Projects narrows the list without a full page reload.
+- [x] AC9. A project page lists its series in part order; a post page shows "Part N of M" with working previous/next links.
+- [x] AC10. `/tech/nestjs` lists every live project and post using NestJS.
+- [x] AC11. The Contact page has no phone number; the email link opens the mail app; Copy works.
+- [x] AC12. Home, About and Contact don't call the API for their text.
 
 **Reading experience**
 
-- [ ] AC13. Code blocks are syntax-highlighted in both themes and have a working Copy button, with no highlighting JavaScript sent to the browser.
-- [ ] AC14. Posts with 3 or more headings show a table of contents that tracks the current section; the progress bar follows the scroll.
-- [ ] AC15. Sharing a post link on LinkedIn shows its generated preview image and title.
-- [ ] AC16. `/rss.xml` validates and lists the latest live posts only.
-- [ ] AC17. The AI summary button appears only when a summary exists, the text isn't in the initial HTML, and the thinking state lasts at least 700 ms (instant with reduced motion).
+- [x] AC13. Code blocks are syntax-highlighted in both themes and have a working Copy button, with no highlighting JavaScript sent to the browser.
+- [x] AC14. Posts with 3 or more headings show a table of contents that tracks the current section; the progress bar follows the scroll.
+- [ ] AC15. Sharing a post link on LinkedIn shows its generated preview image and title. _(Check after deploy: LinkedIn needs the public site.)_
+- [x] AC16. `/rss.xml` validates and lists the latest live posts only.
+- [x] AC17. The AI summary button appears only when a summary exists, the text isn't in the initial HTML, and the thinking state lasts at least 700 ms (instant with reduced motion).
 
 **Media and resume**
 
-- [ ] AC18. 🔒 Upload URLs only accept the declared type and size, expire after 5 minutes, and can't write any other key.
-- [ ] AC19. 🔒 The bucket is private: a direct S3 URL without a signature is refused; `/media/…` redirects to a URL that stops working after 1 hour.
-- [ ] AC20. An image pasted into the editor ends up in S3 (WebP, at most 2000 px wide) and in the post as `/media/…` with alt text.
-- [ ] AC21. Uploading a new resume makes `/resume` serve it immediately, under the filename `Ritvik-Saran-S-Resume.pdf`.
-- [ ] AC22. SVG and files over the size limits are rejected (415/413).
+- [x] AC18. 🔒 Upload URLs only accept the declared type and size, expire after 5 minutes, and can't write any other key.
+- [x] AC19. 🔒 The bucket is private: a direct S3 URL without a signature is refused; `/media/…` redirects to a URL that stops working after 1 hour.
+- [x] AC20. An image pasted into the editor ends up in S3 (WebP, at most 2000 px wide) and in the post as `/media/…` with alt text.
+- [x] AC21. Uploading a new resume makes `/resume` serve it immediately, under the filename `Ritvik-Saran-S-Resume.pdf`.
+- [x] AC22. SVG and files over the size limits are rejected (415/413).
 
 **Admin and security**
 
-- [ ] AC23. 🔒 Every `/api/admin/*` route returns 401 without a valid session.
-- [ ] AC24. 🔒 Google sign-in succeeds for the linked account only; any other Google account is refused.
-- [ ] AC25. 🔒 A wrong password and an unknown username give the same 401; the 6th failure within 15 minutes gives 423.
-- [ ] AC26. A successful password sign-in sends an alert email to the owner.
-- [ ] AC27. 🔒 The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, and stops working after sign-out, 7 days idle, or 30 days.
-- [ ] AC28. 🔒 A cross-origin POST with the session cookie is rejected (403).
-- [ ] AC29. Saving in the admin makes the change visible on the next public page load.
-- [ ] AC30. Every sign-in, content change, launch and upload appears in the audit log.
-- [ ] AC31. `ADMIN_API_KEY` and the profile endpoints no longer exist.
-- [ ] AC32. Autosave restores unsaved edits after the browser tab is closed and reopened.
-- [ ] AC33. 🔒 A preview link shows the draft; after 7 days or after **Revoke**, it returns 404.
+- [x] AC23. 🔒 Every `/api/admin/*` route returns 401 without a valid session.
+- [ ] AC24. 🔒 Google sign-in succeeds for the linked account only; any other Google account is refused. _(Check after deploy: needs the Google OAuth client.)_
+- [x] AC25. 🔒 A wrong password and an unknown username give the same 401; the 6th failure within 15 minutes gives 423.
+- [x] AC26. A successful password sign-in sends an alert email to the owner.
+- [ ] AC27. 🔒 The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, and stops working after sign-out, 7 days idle, or 30 days. _(Check after deploy: `Secure` needs https.)_
+- [x] AC28. 🔒 A cross-origin POST with the session cookie is rejected (403).
+- [x] AC29. Saving in the admin makes the change visible on the next public page load.
+- [x] AC30. Every sign-in, content change, launch and upload appears in the audit log.
+- [x] AC31. `ADMIN_API_KEY` and the profile endpoints no longer exist.
+- [x] AC32. Autosave restores unsaved edits after the browser tab is closed and reopened.
+- [x] AC33. 🔒 A preview link shows the draft; after 7 days or after **Revoke**, it returns 404.
 
 **Scheduling**
 
-- [ ] AC34. An item scheduled for time T isn't visible before T and is visible within 2 minutes after T with nobody signed in.
-- [ ] AC35. The schedule picker shows the browser's timezone (IST if unavailable), and the stored value is the equivalent UTC time.
-- [ ] AC36. Schedule, reschedule, cancel and unpublish work the same for projects and posts.
+- [x] AC34. An item scheduled for time T isn't visible before T and is visible within 2 minutes after T with nobody signed in.
+- [x] AC35. The schedule picker shows the browser's timezone (IST if unavailable), and the stored value is the equivalent UTC time.
+- [x] AC36. Schedule, reschedule, cancel and unpublish work the same for projects and posts.
 
 **Newsletter**
 
-- [ ] AC37. Subscribing sends a confirmation; no newsletters arrive until confirmed; the link expires after 48 hours and works once.
-- [ ] AC38. 🔒 The subscribe response is identical for new, pending, active and unsubscribed addresses.
-- [ ] AC39. A new post or project going live sends exactly one email per active subscriber; edits and republishing send nothing.
-- [ ] AC40. Scheduled items are announced when they go live, not when scheduled.
-- [ ] AC41. Every newsletter email has HTML + text parts, an unsubscribe link and one-click headers; the one-click POST works.
-- [ ] AC42. Pending and unsubscribed addresses receive nothing; with "Email subscribers" unchecked, nothing is sent.
-- [ ] AC43. Failed sends are retried with backoff up to 5 times; nothing is delivered twice for the same `dedupeKey`.
-- [ ] AC44. 🔒 Subscribe rate limits apply; a filled honeypot gets a fake success with no email.
-- [ ] AC45. Content that was live before the migration is never announced.
+- [x] AC37. Subscribing sends a confirmation; no newsletters arrive until confirmed; the link expires after 48 hours and works once.
+- [x] AC38. 🔒 The subscribe response is identical for new, pending, active and unsubscribed addresses.
+- [x] AC39. A new post or project going live sends exactly one email per active subscriber; edits and republishing send nothing.
+- [x] AC40. Scheduled items are announced when they go live, not when scheduled.
+- [x] AC41. Every newsletter email has HTML + text parts, an unsubscribe link and one-click headers; the one-click POST works.
+- [x] AC42. Pending and unsubscribed addresses receive nothing; with "Email subscribers" unchecked, nothing is sent.
+- [x] AC43. Failed sends are retried with backoff up to 5 times; nothing is delivered twice for the same `dedupeKey`.
+- [x] AC44. 🔒 Subscribe rate limits apply; a filled honeypot gets a fake success with no email.
+- [x] AC45. Content that was live before the migration is never announced.
 
 ## 15. Rollout plan
 

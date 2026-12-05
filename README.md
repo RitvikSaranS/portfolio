@@ -62,13 +62,26 @@ Open http://localhost:3001.
 npm run admin:create -w api      # username, password (16+ chars), Google email, alert email
 ```
 
-**Projects, posts and categories:** the admin API under `/api/admin` needs a session (sign in with `POST /api/auth/login` or Google). The admin UI is coming in the next phase of [spec 001](docs/specs/001-admin-cms.md).
+**Projects, posts, technologies, images, the resume and subscribers:** sign in at `/admin` (password or Google). Save drafts, preview them (also by a private link), publish now or schedule; the site updates within seconds, and subscribers get one email per post.
+
+**Writing with AI:** [docs/writing-guide.md](docs/writing-guide.md) has the post format and a prompt to paste into any AI. Import the result in the post editor (**Import .md** or **Paste Markdown**).
 
 Every endpoint is listed in [docs/architecture.md](docs/architecture.md#43-endpoints). Request bodies are validated against the schemas in [`packages/shared/src`](packages/shared/src); invalid input returns `400` with one message per field.
 
 **Cross-posting to Medium/Hashnode:** set `mediumUrl` / `hashnodeUrl` to show "Also published on" links. If the original lives elsewhere, set `canonicalUrl` so search engines credit the right copy.
 
-**Freshness:** the site caches API responses for a few minutes (`cacheLife('minutes')`), so new content appears shortly after you publish it, with no redeploy.
+**Freshness:** pages are cached HTML. Publishing, editing or a scheduled post going live refreshes the affected pages at once; otherwise they refresh every few minutes in the background, with no redeploy.
+
+## Services in production
+
+| Service                 | Used for                            | Environment (API unless noted)                                  |
+| ----------------------- | ----------------------------------- | --------------------------------------------------------------- |
+| AWS S3 (private bucket) | Images and the resume               | `AWS_REGION`, `S3_BUCKET`; web: `S3_PUBLIC_ORIGIN` (build time) |
+| AWS SES                 | Newsletter and sign-in alert emails | `EMAIL_PROVIDER=ses`, `EMAIL_FROM`, `EMAIL_REPLY_TO`            |
+| Google OAuth            | Admin sign-in (optional)            | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                      |
+| Shared secret           | Website ↔ API server calls          | `INTERNAL_SECRET` (same value in both apps)                     |
+
+On the server, AWS credentials come from the instance's IAM role, not from keys in a file. The bucket needs CORS for the site's origin (browser uploads go straight to S3). SES needs the domain verified (DKIM records in DNS) and production access, or it only sends to verified addresses. Locally, S3 is RustFS and email goes to Mailpit (`docker-compose.yml`); see the comments in `apps/api/.env.example`.
 
 ## Google sign-in (optional)
 

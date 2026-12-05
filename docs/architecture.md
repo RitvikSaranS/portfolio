@@ -99,18 +99,18 @@ A visitor opens `/projects/multi-tenant-onboarding-saas`:
 
 ### 4.2 Cross-cutting
 
-| Concern    | Where                                                         | Behaviour                                                   |
-| ---------- | ------------------------------------------------------------- | ----------------------------------------------------------- |
-| Config     | `src/config/env.ts`                                           | Zod-validated at startup; app refuses to boot on bad config |
-| Validation | `StandardSchemaValidationPipe` (global) + `@Body({ schema })` | 400 with one message per field                              |
-| DB errors  | `common/filters/prisma-exception.filter.ts`                   | P2002 → 409, P2025 → 404, others → generic 500              |
-| Admin auth | `@AdminOnly()` → `SessionGuard` (+ 120 req/min)               | Session cookie required (section 4.5)                       |
-| Audit      | `@Audited({ entity, action })` → `AuditInterceptor`           | Logs successful admin writes with user, IP and browser      |
-| Rate limit | `@nestjs/throttler` (global guard)                            | 300/min per IP; sign-in 5/min; other auth 20/min            |
-| Forgery    | `common/http/origin-check.ts`                                 | Writes: Origin must be `SITE_ORIGIN`; bodies must be JSON   |
-| Headers    | helmet                                                        | HSTS, nosniff, frame-ancestors none, …                      |
-| Visibility | `common/publishing/visibility.ts`                             | `liveWhere(now)`: the only definition of "public"           |
-| Health     | `GET /api/health`                                             | Runs `SELECT 1`                                             |
+| Concern    | Where                                                         | Behaviour                                                                                                                                                              |
+| ---------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Config     | `src/config/env.ts`                                           | Zod-validated at startup; app refuses to boot on bad config                                                                                                            |
+| Validation | `StandardSchemaValidationPipe` (global) + `@Body({ schema })` | 400 with one message per field                                                                                                                                         |
+| DB errors  | `common/filters/prisma-exception.filter.ts`                   | P2002 → 409, P2025 → 404, others → generic 500                                                                                                                         |
+| Admin auth | `@AdminOnly()` → `SessionGuard` (+ 120 req/min)               | Session cookie required (section 4.5)                                                                                                                                  |
+| Audit      | `@Audited({ entity, action })` → `AuditInterceptor`           | Logs successful admin writes with user, IP and browser                                                                                                                 |
+| Rate limit | `@nestjs/throttler` (global guard)                            | 300/min per IP; sign-in 5/min; other auth 20/min. The website's server requests (`x-internal-secret`, `common/http/internal-request.ts`) are exempt: they share one IP |
+| Forgery    | `common/http/origin-check.ts`                                 | Writes: Origin must be `SITE_ORIGIN`; bodies must be JSON                                                                                                              |
+| Headers    | helmet                                                        | HSTS, nosniff, frame-ancestors none, …                                                                                                                                 |
+| Visibility | `common/publishing/visibility.ts`                             | `liveWhere(now)`: the only definition of "public"                                                                                                                      |
+| Health     | `GET /api/health`                                             | Runs `SELECT 1`                                                                                                                                                        |
 
 ### 4.3 Endpoints
 
@@ -193,7 +193,7 @@ Rules:
 
 ### 4.7 Going live and cache refresh
 
-- `LaunchService` runs every minute (`@nestjs/schedule`, off when `JOBS_ENABLED=false`) and right after "Publish now". For each item that is live but has no `launchedAt`, it claims it with a conditional update (so two runs never launch it twice), records `LAUNCHED`, calls its listeners (the newsletter, Phase 6) and then asks the website to refresh: `POST {WEB_INTERNAL_URL}/internal/revalidate` with `x-revalidate-secret`.
+- `LaunchService` runs every minute (`@nestjs/schedule`, off when `JOBS_ENABLED=false`) and right after "Publish now". For each item that is live but has no `launchedAt`, it claims it with a conditional update (so two runs never launch it twice), records `LAUNCHED`, calls its listeners (the newsletter, Phase 6) and then asks the website to refresh: `POST {WEB_INTERNAL_URL}/internal/revalidate` with the shared `INTERNAL_SECRET` in `x-internal-secret`. The website sends the same header on its own server-side API requests, which exempts them from per-IP rate limits (they all come from one IP).
 - `launchedAt` is set once and never cleared: unpublishing and republishing never announces again.
 
 ### 4.8 Preview links
@@ -216,6 +216,7 @@ Rules:
 - All public reads go through `lib/content.ts`. Each function is `'use cache'` + `cacheLife('minutes')` + `cacheTag(...)` with the tags in `packages/shared/src/cache-tags.ts`.
 - `next build` prerenders every page from API data, so **the API must be running during a build**.
 - Visitors receive the saved HTML, so traffic barely reaches the API. When it is a few minutes old, the next request still gets it instantly and triggers a background refresh (stale-while-revalidate).
+- The website's server sends `INTERNAL_SECRET` in `x-internal-secret` on every API request (`lib/internal.ts`), so a burst of visitors never trips the API's per-IP limits.
 - **On-demand refresh:** saving in the admin calls `updateTag` in the Server Action (the change is visible on the next load); a scheduled item going live makes the API call `/internal/revalidate`, which calls `revalidateTag(tag, { expire: 0 })`. `cacheLife('minutes')` is the safety net if that call fails.
 
 ### 5.2 Routes
@@ -230,6 +231,7 @@ Rules:
 | `/tech/[slug]`                                   | Prerendered per category                                   | Projects and posts using one technology                                        |
 | `/about`, `/contact`                             | Static (`content/site.ts`)                                 | Bio, experience, skills / email (mail app + Copy), LinkedIn, GitHub            |
 | `/rss.xml`, `/sitemap.xml`                       | Static (cached)                                            | 20 latest posts / every public URL                                             |
+| `/robots.txt`                                    | Static                                                     | Disallows `/admin`, `/preview`, `/newsletter`, `/api`, `/internal`             |
 | `opengraph-image` (root, project, post, tech)    | Generated on request                                       | 1200×630 link-preview images (`lib/og.tsx`); the cover image instead, if set   |
 | `/preview/[entity]/[id]?token=`                  | Dynamic, `noindex`, never cached                           | A draft or scheduled item with a "not published yet" banner                    |
 | `/newsletter/confirm`, `/newsletter/unsubscribe` | Dynamic, `noindex`                                         | A button that confirms or unsubscribes (with a subscribe-again form)           |
@@ -248,13 +250,15 @@ Dynamic routes await `params` and `searchParams` inside `<Suspense>`. An unknown
 - Tailwind CSS 4; theme colours as CSS variables in `app/globals.css`; dark mode follows the OS.
 - **Markdown** (`components/markdown/`): one pipeline (`lib/markdown/plugins.ts`) for every long-form text: GitHub-Flavoured Markdown, GitHub-style callouts (`> [!NOTE]`), heading anchors, figures with captions, external-link markers, scrollable tables. Raw HTML stays disabled. Code is highlighted by **Shiki on the server** (light and dark themes, language label, Copy button); the renderer is a `'use cache'` component, so each text is highlighted once.
 - **Table of contents** from H2/H3 (`lib/markdown/headings.ts`, same ids as `rehype-slug`) when there are at least 3: a sticky sidebar from 1280 px, a collapsible box below. Posts also get a reading progress bar.
+- **Accessibility:** a "Skip to content" link to `#main`, a focus ring on every interactive element (`:focus-visible`), and animations off with `prefers-reduced-motion`.
+- **Security headers** (`next.config.ts`, every route): a static Content Security Policy (no nonces, so pages stay statically cached; `'unsafe-inline'` scripts for Next's hydration; images from any https host and the S3 origin `S3_PUBLIC_ORIGIN`; uploads to that origin; no framing, no plugins, forms to this origin only), `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options: DENY`. When `NEXT_PUBLIC_SITE_URL` is https it also sends HSTS and `upgrade-insecure-requests`. These values are read at build time.
 - **AI summary** (`components/reading/ai-summary.tsx`): fetched on click, at least 700 ms of "thinking" (pulsing sparkle and shimmering skeleton), then a word-by-word reveal. With reduced motion the text appears at once.
 
 ### 5.4 Admin
 
 - Pages under `app/admin/(panel)/` read the session in a `<Suspense>` boundary and call the API through `lib/admin/api.ts`, which forwards the browser's cookie (plus its user agent and IP for the audit log). A 401 redirects to `/admin/login`.
 - Every change goes through a Server Action in `lib/admin/actions.ts`, which calls the API and then `updateTag` for the content tags. Errors from the API come back as `{ ok: false, error }` and are shown in the form.
-- **Editor** (`components/admin/content-editor.tsx`, shared by projects and posts): Markdown with a toolbar and live preview (same pipeline as the site, without Shiki), images by paste, drop or button, slug filled from the title, technologies, cover picker, series fields, AI summary counter, autosave to `localStorage` with "Restore", and a publishing panel (publish now, schedule in the browser's time zone, unpublish, preview links, delete). Posts also have **Copy for Medium / Hashnode** (absolute links plus an "Originally published at" footer). Editors render only in the browser (`ClientOnly`) because they depend on the time zone and local storage.
+- **Editor** (`components/admin/content-editor.tsx`, shared by projects and posts): Markdown with a toolbar and live preview (same pipeline as the site, without Shiki), images by paste, drop or button, slug filled from the title, technologies, cover picker, series fields, AI summary counter, autosave to `localStorage` with "Restore", and a publishing panel (publish now, schedule in the browser's time zone, unpublish, preview links, delete). Posts also have **Copy for Medium / Hashnode** (absolute links plus an "Originally published at" footer). Posts can be **imported from Markdown with front matter** (`.md` file or paste; `lib/post-import.ts`): title, slug, TL;DR, technologies (matched by name or slug, unknown ones listed), AI summary, canonical URL and the article. The format and a prompt for AI are in [writing-guide.md](writing-guide.md). Editors render only in the browser (`ClientOnly`) because they depend on the time zone and local storage.
 
 ## 6. Content management
 
