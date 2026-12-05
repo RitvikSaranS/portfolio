@@ -34,7 +34,11 @@ export const envSchema = z.object({
   PREVIEW_TOKEN_SECRET: z.string().min(32, 'PREVIEW_TOKEN_SECRET must be at least 32 characters'),
   /** Where the API reaches the website to refresh its cache when something goes live. */
   WEB_INTERNAL_URL: z.url().default('http://localhost:3001'),
-  REVALIDATE_SECRET: z.string().min(32, 'REVALIDATE_SECRET must be at least 32 characters'),
+  /**
+   * Shared with the website: it sends it on every server-to-server request (exempting
+   * them from per-IP rate limits), and the API sends it to /internal/revalidate.
+   */
+  INTERNAL_SECRET: z.string().min(32, 'INTERNAL_SECRET must be at least 32 characters'),
   /** Email: "smtp" for Mailpit in development, "ses" for Amazon SES in production. */
   EMAIL_PROVIDER: z.enum(['smtp', 'ses']).default('smtp'),
   SMTP_URL: z.url().default('smtp://localhost:1025'),

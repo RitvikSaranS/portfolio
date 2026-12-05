@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
+import { INTERNAL_SECRET_HEADER } from '../common/http/internal-request.js';
 
-export const REVALIDATE_SECRET_HEADER = 'x-revalidate-secret';
 const TIMEOUT_MS = 5000;
 
 /**
@@ -20,14 +20,14 @@ export class WebCacheService {
       '/internal/revalidate',
       config.get('WEB_INTERNAL_URL', { infer: true }),
     ).href;
-    this.secret = config.get('REVALIDATE_SECRET', { infer: true });
+    this.secret = config.get('INTERNAL_SECRET', { infer: true });
   }
 
   async refresh(tags: string[]): Promise<boolean> {
     try {
       const response = await fetch(this.url, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', [REVALIDATE_SECRET_HEADER]: this.secret },
+        headers: { 'content-type': 'application/json', [INTERNAL_SECRET_HEADER]: this.secret },
         body: JSON.stringify({ tags }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
