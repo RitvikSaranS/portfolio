@@ -40,10 +40,12 @@ Requirements: Node.js 22+, Docker.
 npm install                      # installs all workspaces, generates the Prisma client
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
+# then set COOKIE_SECRET in apps/api/.env (see the comment there)
 
 npm run db:up                    # Postgres in Docker on host port 54320
 npm run db:migrate -w api        # apply the schema
 npm run db:seed -w api           # categories, projects and a first post
+npm run admin:create -w api      # your admin account
 
 npm run dev                      # shared (watch) + API + web together
 ```
@@ -54,20 +56,28 @@ Open http://localhost:3001.
 
 **Static pages** (Home, About, Contact): edit [`apps/web/src/content/site.ts`](apps/web/src/content/site.ts) and commit. Set `CONTACT_EMAIL` in `apps/web/.env.local` to the address visitors should write to.
 
-**Projects, posts and categories:** the admin API under `/api/admin` (needs the `x-api-key` header with `ADMIN_API_KEY` from `apps/api/.env` until sign-in arrives). Content starts as a draft; publish it with the visibility endpoint:
+**Admin account:** create it once (there is no sign-up):
 
 ```bash
-curl -X POST http://localhost:4000/api/admin/posts   -H "x-api-key: $ADMIN_API_KEY" -H "content-type: application/json"   -d '{ "slug": "my-first-post", "title": "My First Post",
-        "excerpt": "The one-paragraph TL;DR.", "content": "## Markdown body" }'
-
-curl -X POST http://localhost:4000/api/admin/posts/1/visibility   -H "x-api-key: $ADMIN_API_KEY" -H "content-type: application/json"   -d '{ "action": "publish" }'     # or { "action": "schedule", "publishAt": "2026-12-08T03:30:00Z" }
+npm run admin:create -w api      # username, password (16+ chars), Google email, alert email
 ```
+
+**Projects, posts and categories:** the admin API under `/api/admin` needs a session (sign in with `POST /api/auth/login` or Google). The admin UI is coming in the next phase of [spec 001](docs/specs/001-admin-cms.md).
 
 Every endpoint is listed in [docs/architecture.md](docs/architecture.md#43-endpoints). Request bodies are validated against the schemas in [`packages/shared/src`](packages/shared/src); invalid input returns `400` with one message per field.
 
 **Cross-posting to Medium/Hashnode:** set `mediumUrl` / `hashnodeUrl` to show "Also published on" links. If the original lives elsewhere, set `canonicalUrl` so search engines credit the right copy.
 
 **Freshness:** the site caches API responses for a few minutes (`cacheLife('minutes')`), so new content appears shortly after you publish it, with no redeploy.
+
+## Google sign-in (optional)
+
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create a project, then **Create credentials → OAuth client ID → Web application**. Set up the consent screen first if asked: External, app name, your email; no extra scopes (only `openid` and `email` are used).
+2. **Authorized redirect URIs:** `http://localhost:3001/api/auth/google/callback` (and `https://ritviksaran.dev/api/auth/google/callback` for production).
+3. Put the client ID and secret in `apps/api/.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and restart the API.
+4. Make sure `admin:create` was given the same Google email. The first Google sign-in links the account; after that only that Google account is accepted.
+
+Keep 2-Step Verification on for that Google account: it is the real second factor.
 
 ## Scripts
 

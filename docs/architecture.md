@@ -2,7 +2,7 @@
 
 > **Status:** describes the system **as it is today**. Keep it in sync with the code: when a spec in [`specs/`](specs/) is implemented, update this file in the same change.
 >
-> Last updated: 2026-12-05 ([Spec 001](specs/001-admin-cms.md) phases 1–3: categories, publishing states, series, static pages, public site and reading experience).
+> Last updated: 2026-12-05 ([Spec 001](specs/001-admin-cms.md) phases 1–4: categories, publishing states, series, static pages, public site, reading experience, authentication).
 
 ## 1. Overview
 
@@ -53,6 +53,9 @@ portfolio/
 │  ├─ src/prisma/          PrismaService (global)
 │  ├─ src/health/          GET /api/health
 │  ├─ src/{categories,projects,posts,redirects}/   feature modules
+│  ├─ src/auth/            sign-in (Google, password), sessions, guard
+│  ├─ src/audit/           audit log
+│  ├─ scripts/             create-admin.ts (npm run admin:create)
 │  └─ test/                e2e tests
 └─ apps/web/src/
    ├─ app/                 routes (folder = URL, page.tsx = page)
@@ -88,35 +91,43 @@ A visitor opens `/projects/multi-tenant-onboarding-saas`:
 
 ### 4.2 Cross-cutting
 
-| Concern    | Where                                                         | Behaviour                                                    |
-| ---------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
-| Config     | `src/config/env.ts`                                           | Zod-validated at startup; app refuses to boot on bad config  |
-| Validation | `StandardSchemaValidationPipe` (global) + `@Body({ schema })` | 400 with one message per field                               |
-| DB errors  | `common/filters/prisma-exception.filter.ts`                   | P2002 → 409, P2025 → 404, others → generic 500               |
-| Admin auth | `@AdminOnly()` → `ApiKeyGuard`                                | `x-api-key` header vs `ADMIN_API_KEY`, constant-time compare |
-| Visibility | `common/publishing/visibility.ts`                             | `liveWhere(now)`: the only definition of "public"            |
-| Health     | `GET /api/health`                                             | Runs `SELECT 1`                                              |
-| CORS       | `CORS_ORIGINS` env                                            | Defaults to `http://localhost:3001`                          |
+| Concern    | Where                                                         | Behaviour                                                   |
+| ---------- | ------------------------------------------------------------- | ----------------------------------------------------------- |
+| Config     | `src/config/env.ts`                                           | Zod-validated at startup; app refuses to boot on bad config |
+| Validation | `StandardSchemaValidationPipe` (global) + `@Body({ schema })` | 400 with one message per field                              |
+| DB errors  | `common/filters/prisma-exception.filter.ts`                   | P2002 → 409, P2025 → 404, others → generic 500              |
+| Admin auth | `@AdminOnly()` → `SessionGuard` (+ 120 req/min)               | Session cookie required (section 4.5)                       |
+| Audit      | `@Audited({ entity, action })` → `AuditInterceptor`           | Logs successful admin writes with user, IP and browser      |
+| Rate limit | `@nestjs/throttler` (global guard)                            | 300/min per IP; sign-in 5/min; other auth 20/min            |
+| Forgery    | `common/http/origin-check.ts`                                 | Writes: Origin must be `SITE_ORIGIN`; bodies must be JSON   |
+| Headers    | helmet                                                        | HSTS, nosniff, frame-ancestors none, …                      |
+| Visibility | `common/publishing/visibility.ts`                             | `liveWhere(now)`: the only definition of "public"           |
+| Health     | `GET /api/health`                                             | Runs `SELECT 1`                                             |
 
 ### 4.3 Endpoints
 
 Public controllers are read-only and return **live** items only. Admin controllers are separate classes under `/api/admin`, so drafts can't leak through a forgotten condition.
 
-| Method                      | Route                                             | Auth | Notes                                                           |
-| --------------------------- | ------------------------------------------------- | ---- | --------------------------------------------------------------- |
-| GET                         | `/api/health`                                     |      |                                                                 |
-| GET                         | `/api/projects`                                   |      | `?type&tech&q&featured&page&limit` (`tech`: slugs, match all)   |
-| GET                         | `/api/projects/counts`                            |      | Live projects per type                                          |
-| GET                         | `/api/projects/:slug`                             |      | Adds key results, `hasAiSummary`, the live series in part order |
-| GET                         | `/api/posts`                                      |      | `?tech&q&project&page&limit`                                    |
-| GET                         | `/api/posts/:slug`                                |      | Adds `hasAiSummary` and `series` (part N of M, previous/next)   |
-| GET                         | `/api/{projects,posts}/:slug/ai-summary`          |      | The saved summary, loaded on click                              |
-| GET                         | `/api/categories[/:slug]`                         |      | With live counts; empty categories hidden                       |
-| GET                         | `/api/redirects/:entity/:slug`                    |      | New slug for an old one                                         |
-| GET / POST                  | `/api/admin/{projects,posts}`                     | key  | `?state=draft\|scheduled\|live&q`                               |
-| GET / PATCH / DELETE        | `/api/admin/{projects,posts}/:id`                 | key  | Deleting a project deletes its series posts and lists them      |
-| POST                        | `/api/admin/{projects,posts}/:id/visibility`      | key  | `{ action: draft \| publish \| schedule, publishAt? }`          |
-| GET / POST / PATCH / DELETE | `/api/admin/categories[/:id]`, POST `…/:id/merge` | key  | Deleting a category in use → 409; merge instead                 |
+| Method                      | Route                                             | Auth    | Notes                                                           |
+| --------------------------- | ------------------------------------------------- | ------- | --------------------------------------------------------------- |
+| GET                         | `/api/health`                                     |         |                                                                 |
+| GET                         | `/api/projects`                                   |         | `?type&tech&q&featured&page&limit` (`tech`: slugs, match all)   |
+| GET                         | `/api/projects/counts`                            |         | Live projects per type                                          |
+| GET                         | `/api/projects/:slug`                             |         | Adds key results, `hasAiSummary`, the live series in part order |
+| GET                         | `/api/posts`                                      |         | `?tech&q&project&page&limit`                                    |
+| GET                         | `/api/posts/:slug`                                |         | Adds `hasAiSummary` and `series` (part N of M, previous/next)   |
+| GET                         | `/api/{projects,posts}/:slug/ai-summary`          |         | The saved summary, loaded on click                              |
+| GET                         | `/api/categories[/:slug]`                         |         | With live counts; empty categories hidden                       |
+| GET                         | `/api/redirects/:entity/:slug`                    |         | New slug for an old one                                         |
+| GET / POST                  | `/api/admin/{projects,posts}`                     | session | `?state=draft\|scheduled\|live&q`                               |
+| GET / PATCH / DELETE        | `/api/admin/{projects,posts}/:id`                 | session | Deleting a project deletes its series posts and lists them      |
+| POST                        | `/api/admin/{projects,posts}/:id/visibility`      | session | `{ action: draft \| publish \| schedule, publishAt? }`          |
+| GET / POST / PATCH / DELETE | `/api/admin/categories[/:id]`, POST `…/:id/merge` | session | Deleting a category in use → 409; merge instead                 |
+
+| GET | `/api/auth/providers`, `/api/auth/google`, `/api/auth/google/callback` | | Google sign-in (section 4.5) |
+| POST | `/api/auth/login`, `/api/auth/logout`, `/api/auth/logout-all`, `/api/auth/password` | login: none | |
+| GET / DELETE | `/api/auth/me`, `/api/auth/sessions[/:id]` | session | |
+| GET | `/api/admin/audit-log` | session | |
 
 List responses use the `Paginated<T>` envelope: `{ items, page, limit, total, totalPages }`.
 
@@ -138,6 +149,14 @@ Rules:
 - Partial updates only touch the fields sent: create schemas carry the defaults, update schemas don't (Zod 4 would otherwise fill defaults into missing fields).
 - A professional project needs a company; a part number needs a project. Both are checked on the merged record for updates.
 - Reading time is derived from content (220 wpm, code blocks ignored), not stored.
+
+### 4.5 Authentication
+
+- **One admin, no sign-up.** `npm run admin:create -w api` asks for a username, a password, the Google email allowed to sign in, and an alert email.
+- **Google (primary, one click):** `/api/auth/google` → Google → `/api/auth/google/callback`. OpenID Connect code flow with PKCE, `state` and `nonce` (kept in a signed, 10-minute cookie); `openid-client` verifies the ID token. The first sign-in must come from the configured, verified email, and then Google's permanent `sub` is stored; after that only that `sub` is accepted. Without `GOOGLE_CLIENT_ID`/`SECRET`, `/api/auth/providers` reports Google as off.
+- **Password (backup):** argon2id; at least 16 characters, not containing the username. Unknown usernames are checked against a dummy hash, so every failure costs the same and says "Invalid credentials". The 5th failure within 15 minutes locks the account for 15 minutes (423).
+- **Sessions:** 32 random bytes in an `HttpOnly`, `SameSite=Lax` cookie (`__Host-session` + `Secure` on HTTPS); only the SHA-256 is stored. Idle timeout 7 days (sliding, written at most once a minute), absolute 30 days. A new token at every sign-in; sign out, sign out everywhere, revoke one session; a password change ends the other sessions.
+- **One origin:** the website rewrites `/api/auth/*` to the API, so the cookie is first-party. Express `trust proxy` (`TRUST_PROXY`) lets rate limits and the audit log see the real client IP.
 
 ## 5. Website (`apps/web`)
 
@@ -179,7 +198,7 @@ Dynamic routes await `params` and `searchParams` inside `<Suspense>`. An unknown
 
 - **Static content** (name, bios, experience, skills, contact, availability banner) lives in `apps/web/src/content/site.ts`. Home, About and Contact never call the API for it. The contact email comes from the `CONTACT_EMAIL` environment variable.
 - `apps/api/prisma/seed.ts` holds the starting categories, projects and post. It is idempotent: upsert by slug.
-- Projects, posts and categories: the admin API with the `x-api-key` header (see README), until the admin UI arrives.
+- Projects, posts and categories: the admin API with a session cookie, until the admin UI arrives.
 
 ## 7. Tooling
 
@@ -193,9 +212,8 @@ Dynamic routes await `params` and `searchParams` inside `<Suspense>`. An unknown
 
 ## 8. Known limitations
 
-| Limitation                                          | Planned fix                               |
-| --------------------------------------------------- | ----------------------------------------- |
-| Admin access is one shared API key, used via `curl` | Spec 001: login, sessions, admin UI       |
-| New content takes minutes to appear                 | Spec 001: on-demand cache refresh on save |
-| Build needs a running API                           | Deployment concern, out of scope          |
-| Unknown slugs return 200 (with `noindex`)           | Accepted trade-off of streaming           |
+| Limitation                                | Planned fix                               |
+| ----------------------------------------- | ----------------------------------------- |
+| New content takes minutes to appear       | Spec 001: on-demand cache refresh on save |
+| Build needs a running API                 | Deployment concern, out of scope          |
+| Unknown slugs return 200 (with `noindex`) | Accepted trade-off of streaming           |
