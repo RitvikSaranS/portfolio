@@ -4,7 +4,6 @@ import type {
   Paginated,
   PostDetail,
   PostSummary,
-  Profile,
   ProjectDetail,
   ProjectSummary,
 } from '@portfolio/shared';
@@ -17,13 +16,6 @@ import { apiGet } from './api-client';
  */
 
 const LIST_LIMIT = 50;
-
-export async function getProfile(): Promise<Profile | null> {
-  'use cache';
-  cacheLife('minutes');
-  cacheTag('profile');
-  return apiGet<Profile>('/profile');
-}
 
 export async function getProjects(options: { featured?: boolean; limit?: number } = {}) {
   'use cache';

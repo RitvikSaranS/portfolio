@@ -1,29 +1,21 @@
-import type { Profile } from '@portfolio/shared';
+import { site } from '@/content/site';
 import { ExternalLink } from './external-link';
 
-/** Contact and social links, skipping any the profile leaves empty. */
-export function SocialLinks({ profile }: { profile: Profile }) {
-  const links = [
-    { label: 'GitHub', href: profile.githubUrl },
-    { label: 'LinkedIn', href: profile.linkedinUrl },
-    { label: 'X / Twitter', href: profile.twitterUrl },
-    { label: 'Resume', href: profile.resumeUrl },
-  ].filter((link): link is { label: string; href: string } => Boolean(link.href));
-
+/** Email, LinkedIn and GitHub. */
+export function SocialLinks() {
   return (
-    <ul className="flex flex-wrap gap-x-5 gap-y-2">
-      {profile.email && (
-        <li>
-          <a href={`mailto:${profile.email}`} className="text-sm font-medium hover:text-accent">
-            {profile.email}
-          </a>
-        </li>
-      )}
-      {links.map((link) => (
-        <li key={link.label}>
-          <ExternalLink href={link.href}>{link.label}</ExternalLink>
-        </li>
-      ))}
+    <ul className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <li>
+        <a href={`mailto:${site.contact.email}`} className="text-sm font-medium hover:text-accent">
+          Email
+        </a>
+      </li>
+      <li>
+        <ExternalLink href={site.contact.linkedin}>LinkedIn</ExternalLink>
+      </li>
+      <li>
+        <ExternalLink href={site.contact.github}>GitHub</ExternalLink>
+      </li>
     </ul>
   );
 }
