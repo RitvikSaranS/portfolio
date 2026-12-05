@@ -28,6 +28,18 @@ enum MediaStatus {
   READY
 }
 
+enum SubscriberStatus {
+  PENDING
+  ACTIVE
+  UNSUBSCRIBED
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
 enum CategoryGroup {
   LANGUAGE
   FRONTEND
@@ -196,4 +208,48 @@ model Media {
   postCovers    Post[]      @relation("PostCover")
 
   @@index([kind, status, createdAt])
+}
+
+/// A newsletter subscriber. Only what double opt-in needs: no names, no tracking.
+model Subscriber {
+  id               Int              @id @default(autoincrement())
+  /// Trimmed and lowercased.
+  email            String           @unique
+  status           SubscriberStatus @default(PENDING)
+  /// SHA-256 of the emailed confirmation token; cleared once used.
+  confirmTokenHash String?          @unique
+  confirmExpiresAt DateTime?
+  /// When the last confirmation email was queued (1 per 10 minutes).
+  confirmSentAt    DateTime?
+  consentAt        DateTime
+  consentIp        String?
+  confirmedAt      DateTime?
+  unsubscribedAt   DateTime?
+  emails           EmailOutbox[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([status])
+}
+
+/// Every email goes through this queue, so a crash or retry never sends twice.
+model EmailOutbox {
+  id            Int         @id @default(autoincrement())
+  /// e.g. "announce:post:12:sub:5"
+  dedupeKey     String      @unique
+  subscriberId  Int?
+  subscriber    Subscriber? @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+  to            String
+  /// confirm | welcome | new-post | new-project | test | signin-alert
+  template      String
+  payload       Json
+  status        EmailStatus @default(QUEUED)
+  attempts      Int         @default(0)
+  nextAttemptAt DateTime    @default(now())
+  lastError     String?
+  providerId    String?
+  sentAt        DateTime?
+  createdAt     DateTime    @default(now())
+
+  @@index([status, nextAttemptAt])
 }

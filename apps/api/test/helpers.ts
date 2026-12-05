@@ -10,13 +10,10 @@ import { SessionsService } from '../src/auth/sessions.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 /**
- * Boots the real app with the production HTTP setup. Needs the docker-compose database.
- * Rate limits are off unless a suite tests them (they key on IP, and tests share one).
+ * Boots the real app with the production HTTP setup. Needs the docker-compose services.
+ * Settings for tests (jobs and rate limits off) are in setup-env.ts.
  */
-export async function createTestApp({ rateLimit = false } = {}): Promise<INestApplication<App>> {
-  process.env['RATE_LIMIT_ENABLED'] = String(rateLimit);
-  // Background jobs run on a timer in the app; tests call them directly instead.
-  process.env['JOBS_ENABLED'] = 'false';
+export async function createTestApp(): Promise<INestApplication<App>> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>();
   configureApp(app);

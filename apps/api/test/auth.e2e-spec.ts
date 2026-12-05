@@ -10,7 +10,11 @@ import {
   uniqueSlug,
 } from './helpers.js';
 
-/** Spec 001, section 11. Rate limits are on in this suite. */
+/** Spec 001, section 11. Rate limits are on in this suite (set before the app module loads). */
+vi.hoisted(() => {
+  process.env['RATE_LIMIT_ENABLED'] = 'true';
+});
+
 describe('Auth (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
@@ -24,7 +28,7 @@ describe('Auth (e2e)', () => {
   }
 
   beforeAll(async () => {
-    app = await createTestApp({ rateLimit: true });
+    app = await createTestApp();
     prisma = app.get(PrismaService);
   });
 
@@ -205,5 +209,14 @@ describe('Auth (e2e)', () => {
     const response = await http().get('/api/health').expect(200);
     expect(response.headers['x-content-type-options']).toBe('nosniff');
     expect(response.headers['strict-transport-security']).toBeDefined();
+  });
+
+  it('AC44: newsletter signups are limited to 5 an hour per IP', async () => {
+    const subscribe = () =>
+      request(app.getHttpServer())
+        .post('/api/newsletter/subscribe')
+        .send({ email: 'limit@example.com', website: 'honeypot' });
+    for (let attempt = 0; attempt < 5; attempt++) await subscribe().expect(202);
+    await subscribe().expect(429);
   });
 });

@@ -35,6 +35,15 @@ export const envSchema = z.object({
   /** Where the API reaches the website to refresh its cache when something goes live. */
   WEB_INTERNAL_URL: z.url().default('http://localhost:3001'),
   REVALIDATE_SECRET: z.string().min(32, 'REVALIDATE_SECRET must be at least 32 characters'),
+  /** Email: "smtp" for Mailpit in development, "ses" for Amazon SES in production. */
+  EMAIL_PROVIDER: z.enum(['smtp', 'ses']).default('smtp'),
+  SMTP_URL: z.url().default('smtp://localhost:1025'),
+  EMAIL_FROM: z.string().default('Ritvik Saran S <newsletter@ritviksaran.dev>'),
+  EMAIL_REPLY_TO: z.string().default('hello@ritviksaran.dev'),
+  /** Signs unsubscribe links. */
+  NEWSLETTER_TOKEN_SECRET: z
+    .string()
+    .min(32, 'NEWSLETTER_TOKEN_SECRET must be at least 32 characters'),
   /** Background jobs (launching scheduled items, cleanup). Off in tests, which run them directly. */
   JOBS_ENABLED: z.stringbool().default(true),
   /** Rate limits are on unless explicitly turned off (some e2e suites do). */

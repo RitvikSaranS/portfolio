@@ -15,7 +15,11 @@ describe('Media and publishing (e2e)', () => {
   const created = { projects: [] as number[], posts: [] as number[], media: [] as number[] };
 
   /** The browser's side of an upload: ask for a presigned POST, send the file to S3, complete. */
-  async function upload(kind: 'IMAGE' | 'RESUME', contentType: string, bytes: Uint8Array) {
+  async function upload(
+    kind: 'IMAGE' | 'RESUME',
+    contentType: string,
+    bytes: Uint8Array<ArrayBuffer>,
+  ) {
     const presigned = await admin
       .post('/api/admin/media/uploads')
       .send({ kind, contentType, sizeBytes: bytes.length, width: 10, height: 10, alt: 'An image' })

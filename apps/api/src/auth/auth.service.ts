@@ -5,10 +5,13 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { passwordPolicyError, type LoginInput, type Me } from '@portfolio/shared';
 import type { User } from '../generated/prisma/client.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { ClientInfo } from '../common/http/client-info.js';
+import type { Env } from '../config/env.js';
+import { EmailService } from '../email/email.service.js';
 import { GoogleOidcService, type OAuthFlow } from './google-oidc.service.js';
 import { CLEARED_LOCKOUT, isLocked, registerFailure } from './lockout.js';
 import { PasswordService } from './password.service.js';
@@ -30,6 +33,8 @@ export class AuthService {
     private readonly sessions: SessionsService,
     private readonly google: GoogleOidcService,
     private readonly audit: AuditService,
+    private readonly email: EmailService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   /** Backup sign-in. Returns the session token. */
@@ -83,7 +88,30 @@ export class AuthService {
       client,
       metadata: { method: 'password' },
     });
+    await this.sendSigninAlert(user, client, now);
     return { token, user };
+  }
+
+  /** Every password sign-in emails the owner (spec 001, 11.3), so misuse is noticed at once. */
+  private async sendSigninAlert(user: User, client: ClientInfo, now: Date): Promise<void> {
+    const time = new Intl.DateTimeFormat('en-IN', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'Asia/Kolkata',
+    }).format(now);
+    await this.email.queue([
+      {
+        dedupeKey: `signin:user:${user.id}:${now.getTime()}`,
+        to: user.email,
+        template: 'signin-alert',
+        payload: {
+          time: `${time} IST`,
+          ip: client.ip,
+          browser: client.userAgent?.slice(0, 200) ?? null,
+          securityUrl: `${this.config.get('SITE_ORIGIN', { infer: true })}/admin/security`,
+        },
+      },
+    ]);
   }
 
   get googleEnabled(): boolean {

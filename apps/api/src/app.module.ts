@@ -7,9 +7,11 @@ import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { validateEnv, type Env } from './config/env.js';
+import { EmailModule } from './email/email.module.js';
 import { HealthController } from './health/health.controller.js';
 import { LaunchModule } from './launch/launch.module.js';
 import { MediaModule } from './media/media.module.js';
+import { NewsletterModule } from './newsletter/newsletter.module.js';
 import { PostsModule } from './posts/posts.module.js';
 import { PreviewModule } from './preview/preview.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -32,11 +34,13 @@ import { RedirectsModule } from './redirects/redirects.module.js';
     AuditModule,
     AuthModule,
     LaunchModule,
+    EmailModule,
     CategoriesModule,
     ProjectsModule,
     PostsModule,
     MediaModule,
     PreviewModule,
+    NewsletterModule,
     RedirectsModule,
   ],
   controllers: [HealthController],
