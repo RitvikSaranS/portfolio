@@ -13,6 +13,11 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
   title: { default: `${site.name} · ${site.headline}`, template: `%s · ${site.name}` },
   description: site.shortBio,
+  openGraph: { siteName: site.name, locale: 'en_US', type: 'website' },
+  twitter: { card: 'summary_large_image' },
+  alternates: {
+    types: { 'application/rss+xml': [{ url: '/rss.xml', title: `${site.name} · Blog` }] },
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

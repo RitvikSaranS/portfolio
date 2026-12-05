@@ -2,13 +2,19 @@
 
 import { useState } from 'react';
 
-/** Copies a value to the clipboard and confirms for two seconds. */
-export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
+/** Copies a value (or the result of a function, read on click) and confirms for two seconds. */
+export function CopyButton({
+  value,
+  label = 'Copy',
+}: {
+  value: string | (() => string);
+  label?: string;
+}) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(value);
+      await navigator.clipboard.writeText(typeof value === 'function' ? value() : value);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {

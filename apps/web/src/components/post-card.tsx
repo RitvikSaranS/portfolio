@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { PostSummary } from '@portfolio/shared';
 import { formatDate } from '@/lib/format';
+import { CategoryList } from './category-list';
 
 export function PostCard({ post }: { post: PostSummary }) {
   return (
@@ -18,14 +19,19 @@ export function PostCard({ post }: { post: PostSummary }) {
         </Link>
       </h3>
       <p className="text-sm text-muted">{post.excerpt}</p>
+      <CategoryList categories={post.categories} size="xs" />
     </article>
   );
 }
 
-export function PostList({ posts }: { posts: PostSummary[] }) {
-  if (posts.length === 0) {
-    return <p className="text-muted">Nothing published yet. Check back soon.</p>;
-  }
+export function PostList({
+  posts,
+  empty = 'Nothing published yet. Check back soon.',
+}: {
+  posts: PostSummary[];
+  empty?: string;
+}) {
+  if (posts.length === 0) return <p className="text-muted">{empty}</p>;
   return (
     <div className="divide-y divide-border">
       {posts.map((post) => (

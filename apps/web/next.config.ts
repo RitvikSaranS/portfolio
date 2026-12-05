@@ -1,5 +1,8 @@
 import type { NextConfig } from 'next';
 
+/** Server-side base URL of the NestJS API (never sent to the browser). */
+const API_URL = process.env.API_URL ?? 'http://localhost:4000/api';
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
@@ -10,6 +13,21 @@ const nextConfig: NextConfig = {
         as: '*.css',
       },
     },
+  },
+  async redirects() {
+    return [
+      // Tags became technologies (spec 001). permanent: true answers with a 308.
+      { source: '/blog/tags/:tag', destination: '/tech/:tag', permanent: true },
+    ];
+  },
+  async rewrites() {
+    // The few API routes the browser calls go through this site's own origin.
+    return [
+      {
+        source: '/api/:entity(projects|posts)/:slug/ai-summary',
+        destination: `${API_URL}/:entity/:slug/ai-summary`,
+      },
+    ];
   },
 };
 

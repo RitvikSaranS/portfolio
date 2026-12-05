@@ -10,7 +10,7 @@ import { site } from '@/content/site';
 import { getPosts, getProjects } from '@/lib/content';
 
 export default async function HomePage() {
-  const [projects, posts] = await Promise.all([
+  const [{ items: projects }, { items: posts }] = await Promise.all([
     getProjects({ featured: true, limit: 4 }),
     getPosts({ limit: 3 }),
   ]);

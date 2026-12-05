@@ -33,3 +33,211 @@ body {
   background: var(--background);
   color: var(--foreground);
 }
+
+html {
+  scroll-padding-top: 1.5rem;
+}
+
+/* ---------- Article formatting (spec 001, section 9.1) ---------- */
+
+.prose {
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+
+.prose :where(h2, h3, h4) .heading-anchor {
+  margin-left: 0.4em;
+  color: var(--muted);
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.prose :where(h2, h3, h4):hover .heading-anchor,
+.prose .heading-anchor:focus-visible {
+  opacity: 1;
+}
+
+.prose .external-mark {
+  margin-left: 0.15em;
+  font-size: 0.8em;
+}
+
+.prose :not(pre) > code {
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  padding: 0.1rem 0.35rem;
+  font-weight: 500;
+}
+.prose :not(pre) > code::before,
+.prose :not(pre) > code::after {
+  content: none;
+}
+
+.prose figure img,
+.prose > img {
+  margin-inline: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+}
+.prose figcaption {
+  text-align: center;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+.prose tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
+}
+
+/* Code blocks: Shiki writes both themes as CSS variables; pick one per colour scheme. */
+.code-block {
+  margin-block: 1.75rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+.code-block-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  padding: 0.35rem 0.5rem 0.35rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.code-block pre {
+  margin: 0;
+  overflow-x: auto;
+  padding: 1rem 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+/* Shiki inlines the light theme; dark mode swaps every colour (it must beat inline styles). */
+@media (prefers-color-scheme: dark) {
+  .shiki,
+  .shiki span {
+    color: var(--shiki-dark) !important;
+  }
+  .shiki {
+    background-color: var(--shiki-dark-bg) !important;
+  }
+}
+
+.prose .contains-task-list {
+  list-style: none;
+  padding-left: 0;
+}
+.prose .task-list-item input {
+  margin: 0 0.5em 0 0;
+}
+
+/* Callouts: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] */
+.callout {
+  --callout: var(--accent);
+  margin-block: 1.5rem;
+  border-left: 3px solid var(--callout);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--callout) 7%, transparent);
+  padding: 0.75rem 1rem;
+}
+.callout > :first-child {
+  margin-top: 0;
+}
+.callout > :last-child {
+  margin-bottom: 0;
+}
+.callout p {
+  margin-block: 0.5em;
+}
+.callout-title {
+  font-weight: 600;
+  color: var(--callout);
+}
+.callout-tip {
+  --callout: #16a34a;
+}
+.callout-important {
+  --callout: #9333ea;
+}
+.callout-warning {
+  --callout: #d97706;
+}
+.callout-caution {
+  --callout: #dc2626;
+}
+
+/* ---------- AI summary (spec 001, section 9.3) ---------- */
+
+.ai-panel {
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  padding: 1.25rem;
+}
+
+.ai-sparkle {
+  display: inline-block;
+  animation: ai-pulse 1.2s ease-in-out infinite;
+}
+
+.ai-skeleton {
+  height: 0.75rem;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 10%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 35%, transparent) 50%,
+    color-mix(in srgb, var(--accent) 10%, transparent) 100%
+  );
+  background-size: 200% 100%;
+  animation: ai-shimmer 1.4s linear infinite;
+}
+
+.ai-reveal .ai-word {
+  opacity: 0;
+  animation: ai-word-in 0.35s ease-out forwards;
+  animation-delay: calc(var(--i) * var(--ai-step, 25ms));
+}
+
+@keyframes ai-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.6;
+  }
+}
+@keyframes ai-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes ai-word-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-sparkle,
+  .ai-skeleton {
+    animation: none;
+  }
+  .ai-reveal .ai-word {
+    animation: none;
+    opacity: 1;
+  }
+}
