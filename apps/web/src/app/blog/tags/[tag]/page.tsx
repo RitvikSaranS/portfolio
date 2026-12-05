@@ -8,7 +8,7 @@ import { getPosts } from '@/lib/content';
 
 export async function generateStaticParams() {
   const posts = await getPosts();
-  const tags = new Set(posts.flatMap((post) => post.tags));
+  const tags = new Set(posts.flatMap((post) => post.categories.map((c) => c.slug)));
   return [...tags].map((tag) => ({ tag }));
 }
 
@@ -19,7 +19,7 @@ export async function generateMetadata(props: PageProps<'/blog/tags/[tag]'>): Pr
 
 async function TaggedPosts({ params }: Pick<PageProps<'/blog/tags/[tag]'>, 'params'>) {
   const tag = decodeURIComponent((await params).tag);
-  const posts = await getPosts({ tag });
+  const posts = await getPosts({ tech: tag });
 
   return (
     <>

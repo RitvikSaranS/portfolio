@@ -47,7 +47,7 @@ async function ProjectDetails({ params }: Pick<PageProps<'/projects/[slug]'>, 'p
           )}
         </dl>
         <div className="mt-6">
-          <TagList tags={project.techStack} />
+          <TagList tags={project.categories.map((category) => category.name)} />
         </div>
         {(project.liveUrl || project.repoUrl) && (
           <div className="mt-6 flex gap-5">

@@ -42,12 +42,12 @@ export async function getProject(slug: string): Promise<ProjectDetail | null> {
   return apiGet<ProjectDetail>(`/projects/${encodeURIComponent(slug)}`);
 }
 
-export async function getPosts(options: { tag?: string; limit?: number } = {}) {
+export async function getPosts(options: { tech?: string; limit?: number } = {}) {
   'use cache';
   cacheLife('minutes');
   cacheTag('posts');
   const params = new URLSearchParams({ limit: String(options.limit ?? LIST_LIMIT) });
-  if (options.tag) params.set('tag', options.tag);
+  if (options.tech) params.set('tech', options.tech);
   const page = await apiGet<Paginated<PostSummary>>(`/posts?${params}`);
   return page?.items ?? [];
 }

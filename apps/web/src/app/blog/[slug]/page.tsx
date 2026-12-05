@@ -51,7 +51,7 @@ async function PostDetails({ params }: Pick<PageProps<'/blog/[slug]'>, 'params'>
           {post.title}
         </h1>
         <div className="mt-5">
-          <TagList tags={post.tags} hrefPrefix="/blog/tags" />
+          <TagList tags={post.categories.map((category) => category.name)} />
         </div>
       </header>
 

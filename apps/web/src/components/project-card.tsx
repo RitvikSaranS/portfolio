@@ -20,7 +20,7 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
       </div>
       <p className="text-sm text-muted">{project.summary}</p>
       <div className="mt-auto flex flex-col gap-3">
-        <TagList tags={project.techStack} />
+        <TagList tags={project.categories.map((category) => category.name)} />
         {dates && <p className="text-xs text-muted">{dates}</p>}
       </div>
     </article>
