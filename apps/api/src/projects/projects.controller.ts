@@ -1,19 +1,17 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import {
-  createProjectSchema,
   listProjectsQuerySchema,
   slugSchema,
-  updateProjectSchema,
-  type CreateProjectInput,
+  type AiSummary,
   type ListProjectsQuery,
   type Paginated,
   type ProjectDetail,
   type ProjectSummary,
-  type UpdateProjectInput,
+  type ProjectTypeCounts,
 } from '@portfolio/shared';
-import { AdminOnly } from '../common/decorators/admin-only.decorator.js';
 import { ProjectsService } from './projects.service.js';
 
+/** Public, read-only. Only live projects are ever returned. */
 @Controller('projects')
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
@@ -22,33 +20,22 @@ export class ProjectsController {
   list(
     @Query({ schema: listProjectsQuerySchema }) query: ListProjectsQuery,
   ): Promise<Paginated<ProjectSummary>> {
-    return this.projectsService.list(query);
+    return this.projectsService.listLive(query);
+  }
+
+  /** Counts for the All / Professional / Personal tabs. Declared before :slug. */
+  @Get('counts')
+  counts(): Promise<ProjectTypeCounts> {
+    return this.projectsService.countLiveByType();
   }
 
   @Get(':slug')
   get(@Param('slug', { schema: slugSchema }) slug: string): Promise<ProjectDetail> {
-    return this.projectsService.getBySlug(slug);
+    return this.projectsService.getLiveBySlug(slug);
   }
 
-  @Post()
-  @AdminOnly()
-  create(@Body({ schema: createProjectSchema }) input: CreateProjectInput): Promise<ProjectDetail> {
-    return this.projectsService.create(input);
-  }
-
-  @Patch(':slug')
-  @AdminOnly()
-  update(
-    @Param('slug', { schema: slugSchema }) slug: string,
-    @Body({ schema: updateProjectSchema }) input: UpdateProjectInput,
-  ): Promise<ProjectDetail> {
-    return this.projectsService.update(slug, input);
-  }
-
-  @Delete(':slug')
-  @AdminOnly()
-  @HttpCode(204)
-  remove(@Param('slug', { schema: slugSchema }) slug: string): Promise<void> {
-    return this.projectsService.remove(slug);
+  @Get(':slug/ai-summary')
+  aiSummary(@Param('slug', { schema: slugSchema }) slug: string): Promise<AiSummary> {
+    return this.projectsService.getLiveAiSummary(slug);
   }
 }

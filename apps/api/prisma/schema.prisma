@@ -38,46 +38,108 @@ model Experience {
   @@index([startDate])
 }
 
-model Project {
-  id            Int       @id @default(autoincrement())
-  slug          String    @unique
-  title         String
-  summary       String
-  content       String    @default("")
-  role          String?
-  techStack     String[]
-  repoUrl       String?
-  liveUrl       String?
-  coverImageUrl String?
-  featured      Boolean   @default(false)
-  sortOrder     Int       @default(0)
-  startedAt     DateTime?
-  endedAt       DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-
-  @@index([featured, sortOrder])
-}
-
-enum PostStatus {
+/// Stored state. "Scheduled" and "live" are derived from status + publishedAt.
+enum ContentStatus {
   DRAFT
   PUBLISHED
 }
 
-model Post {
-  id           Int        @id @default(autoincrement())
-  slug         String     @unique
-  title        String
-  excerpt      String
-  content      String
-  tags         String[]
-  status       PostStatus @default(DRAFT)
-  canonicalUrl String?
-  mediumUrl    String?
-  hashnodeUrl  String?
-  publishedAt  DateTime?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+enum ProjectType {
+  PROFESSIONAL
+  PERSONAL
+}
 
+enum CategoryGroup {
+  LANGUAGE
+  FRONTEND
+  BACKEND
+  DATA
+  CLOUD
+  AI
+  TOOLING
+  OTHER
+}
+
+/// A technology, shared by projects and posts.
+model Category {
+  id        Int           @id @default(autoincrement())
+  slug      String        @unique
+  name      String        @unique
+  group     CategoryGroup @default(OTHER)
+  projects  Project[]
+  posts     Post[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+model Project {
+  id                Int           @id @default(autoincrement())
+  slug              String        @unique
+  title             String
+  summary           String
+  content           String        @default("")
+  type              ProjectType   @default(PERSONAL)
+  company           String?
+  role              String?
+  highlights        String[]
+  aiSummary         String?
+  repoUrl           String?
+  liveUrl           String?
+  featured          Boolean       @default(false)
+  sortOrder         Int           @default(0)
+  startedAt         DateTime?
+  endedAt           DateTime?
+  status            ContentStatus @default(DRAFT)
+  /// UTC go-live time; in the future means scheduled.
+  publishedAt       DateTime?
+  notifySubscribers Boolean       @default(true)
+  /// When the go-live side effects ran. Set once, never cleared.
+  launchedAt        DateTime?
+  /// Bumped to revoke every preview link already shared.
+  previewVersion    Int           @default(0)
+  categories        Category[]
+  posts             Post[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([featured, sortOrder])
   @@index([status, publishedAt])
+}
+
+model Post {
+  id                Int           @id @default(autoincrement())
+  slug              String        @unique
+  title             String
+  excerpt           String
+  content           String
+  aiSummary         String?
+  status            ContentStatus @default(DRAFT)
+  canonicalUrl      String?
+  mediumUrl         String?
+  hashnodeUrl       String?
+  publishedAt       DateTime?
+  notifySubscribers Boolean       @default(true)
+  launchedAt        DateTime?
+  previewVersion    Int           @default(0)
+  categories        Category[]
+  /// Series: the project this post belongs to. Deleting the project deletes the post.
+  projectId         Int?
+  project           Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// "Part N" within the project's series.
+  seriesOrder       Int?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@unique([projectId, seriesOrder])
+  @@index([status, publishedAt])
+}
+
+/// Old slug of a live item, so old links keep working after a rename.
+model SlugRedirect {
+  id       Int    @id @default(autoincrement())
+  entity   String
+  fromSlug String
+  entityId Int
+
+  @@unique([entity, fromSlug])
 }

@@ -1,19 +1,13 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
-import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/app.setup.js';
+import { createTestApp } from './helpers.js';
 
-/** Requires the database from docker-compose (npm run db:up) and a migrated schema. */
-describe('API (e2e)', () => {
+describe('API basics (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
+    app = await createTestApp();
   });
 
   afterAll(async () => {
@@ -41,10 +35,8 @@ describe('API (e2e)', () => {
     return request(app.getHttpServer()).get('/api/projects/does-not-exist').expect(404);
   });
 
-  it('POST /api/projects requires the admin API key', () => {
-    return request(app.getHttpServer())
-      .post('/api/projects')
-      .send({ slug: 'x', title: 'x', summary: 'x' })
-      .expect(401);
-  });
+  it.each(['/api/admin/projects', '/api/admin/posts', '/api/admin/categories'])(
+    'GET %s requires admin credentials',
+    (url) => request(app.getHttpServer()).get(url).expect(401),
+  );
 });

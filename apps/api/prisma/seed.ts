@@ -1,11 +1,13 @@
 /**
- * Fills the database with the site's core content (profile, experience, projects, posts).
- * Safe to re-run: records are upserted by slug (experiences are replaced).
- * Content created later through the API is left untouched.
+ * Fills the database with the site's core content (profile, experience, categories,
+ * projects, posts). Safe to re-run: records are upserted by slug (experiences are
+ * replaced). Content created later through the admin is left untouched.
+ * Seeded content is marked as launched, so it is never announced to subscribers.
  */
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../src/generated/prisma/client.js';
+import { PrismaClient, type CategoryGroup } from '../src/generated/prisma/client.js';
+import { slugify } from '@portfolio/shared';
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env['DATABASE_URL'] }),
@@ -91,6 +93,25 @@ const experiences = [
   },
 ];
 
+/** Technologies used below, with the group they are listed under. */
+const categories: { name: string; group: CategoryGroup }[] = [
+  { name: 'TypeScript', group: 'LANGUAGE' },
+  { name: 'React', group: 'FRONTEND' },
+  { name: 'Module Federation', group: 'FRONTEND' },
+  { name: 'Next.js', group: 'FRONTEND' },
+  { name: 'Tailwind CSS', group: 'FRONTEND' },
+  { name: 'NestJS', group: 'BACKEND' },
+  { name: '.NET', group: 'BACKEND' },
+  { name: 'Zod', group: 'BACKEND' },
+  { name: 'PostgreSQL', group: 'DATA' },
+  { name: 'Prisma', group: 'DATA' },
+  { name: 'Kafka', group: 'DATA' },
+  { name: 'Debezium', group: 'DATA' },
+  { name: 'Redis', group: 'DATA' },
+  { name: 'AI OCR', group: 'AI' },
+  { name: 'Architecture', group: 'OTHER' },
+];
+
 const projects = [
   {
     slug: 'multi-tenant-onboarding-saas',
@@ -130,8 +151,22 @@ KYC and UAN plug-ins combine AI-based OCR with external government APIs. Verifie
 - Live for **10 enterprise clients**, each with up to **500 associates**, and used for our own associates too
 - **5,000+ documents** verified automatically, cutting manual checks
 - New clients onboard with **no engineering effort**`,
+    type: 'PROFESSIONAL' as const,
+    company: 'TeamLease Services Limited',
     role: 'Sole engineer: architecture, backend, frontend, AI integration',
-    techStack: ['NestJS', 'React', 'PostgreSQL', 'Kafka', 'Redis', 'AI OCR'],
+    highlights: [
+      'Live for 10 enterprise clients with up to 500 associates each',
+      '5,000+ documents verified automatically with AI OCR and government APIs',
+      'New clients onboard with a single API call and no engineering work',
+      'Built solo, from database design to UI',
+    ],
+    aiSummary: `A multi-tenant SaaS platform that moves candidate onboarding from a manual, day-one process to an asynchronous, self-service flow.
+
+- **Built solo** with AI agents, from database design to UI
+- **Hybrid tenant isolation:** a shared schema or a dedicated PostgreSQL database per client, with per-tenant field encryption
+- **Configurable, not custom:** plug-in modules and a no-code form builder let one codebase serve every client
+- **Impact:** live for 10 enterprise clients and 5,000+ documents verified automatically`,
+    categories: ['NestJS', 'React', 'PostgreSQL', 'Kafka', 'Redis', 'AI OCR'],
     featured: true,
     sortOrder: 1,
   },
@@ -167,8 +202,20 @@ I made our AI workflow systematic: **legacy code → spec → implementation**. 
 - Monolith replaced by **20 microservices** and **6 micro-frontends** without a big-bang cutover
 - Developer effort cut by **60%+** with spec-driven AI development, which I presented to the team
 - **60–70% fewer database queries** in bulk processing`,
+    type: 'PROFESSIONAL' as const,
+    company: 'TeamLease Services Limited',
     role: 'Core engineer; owner of the sync layer and the spec-driven AI workflow',
-    techStack: [
+    highlights: [
+      'Monolith replaced by 20 microservices and 6 micro-frontends, one module at a time',
+      'Developer effort cut by 60%+ with spec-driven AI development',
+      '60–70% fewer database queries in bulk processing',
+    ],
+    aiSummary: `The rebuild of a legacy .NET monolith into 20 NestJS microservices and 6 React micro-frontends, without a big-bang cutover.
+
+- **Incremental migration:** both systems ran side by side while a sync layer kept them consistent, one module at a time
+- **Event-driven bulk processing** on Kafka with parallel consumers, plus a Redis cache that cut database queries by 60–70%
+- **Spec-driven AI development:** legacy code → spec → implementation, cutting developer effort by more than 60%`,
+    categories: [
       '.NET',
       'NestJS',
       'React',
@@ -200,8 +247,15 @@ I wanted one place that shows what I build and what I think, without depending o
 ## Outcome
 
 A small, predictable codebase that is easy to extend with new content types.`,
+    type: 'PERSONAL' as const,
+    company: null,
     role: 'Solo: design, backend, frontend',
-    techStack: ['Next.js', 'NestJS', 'PostgreSQL', 'Prisma', 'Tailwind CSS', 'Zod'],
+    highlights: [
+      'One set of Zod contracts shared by the API and the website',
+      'Layered NestJS API with unit and end-to-end tests',
+    ],
+    aiSummary: null,
+    categories: ['Next.js', 'NestJS', 'PostgreSQL', 'Prisma', 'Tailwind CSS', 'Zod'],
     featured: false,
     sortOrder: 3,
     startedAt: new Date('2026-12-01'),
@@ -237,8 +291,7 @@ When I publish on Medium or Hashnode too, the post stores those links and a **ca
 ## What's next
 
 An admin UI, an RSS feed, and view counts.`,
-    tags: ['architecture', 'nextjs', 'nestjs'],
-    status: 'PUBLISHED' as const,
+    categories: ['Architecture', 'Next.js', 'NestJS'],
     publishedAt: new Date('2026-12-04'),
   },
 ];
@@ -251,19 +304,38 @@ async function main(): Promise<void> {
     prisma.experience.deleteMany(),
     prisma.experience.createMany({ data: experiences }),
   ]);
-  for (const project of projects) {
-    await prisma.project.upsert({
-      where: { slug: project.slug },
-      create: project,
-      update: project,
+  for (const category of categories) {
+    await prisma.category.upsert({
+      where: { slug: slugify(category.name) },
+      create: { ...category, slug: slugify(category.name) },
+      update: category,
     });
   }
-  for (const post of posts) {
-    await prisma.post.upsert({ where: { slug: post.slug }, create: post, update: post });
+
+  const launched = { status: 'PUBLISHED' as const, launchedAt: new Date() };
+  for (const [index, { categories: names, ...project }] of projects.entries()) {
+    const data = {
+      ...project,
+      publishedAt: project.startedAt ?? new Date(Date.UTC(2026, 11, 4, 12, index)),
+      categories: { set: names.map((name) => ({ slug: slugify(name) })) },
+    };
+    await prisma.project.upsert({
+      where: { slug: project.slug },
+      create: { ...data, ...launched, categories: { connect: data.categories.set } },
+      update: data,
+    });
+  }
+  for (const { categories: names, ...post } of posts) {
+    const data = { ...post, categories: { set: names.map((name) => ({ slug: slugify(name) })) } };
+    await prisma.post.upsert({
+      where: { slug: post.slug },
+      create: { ...data, ...launched, categories: { connect: data.categories.set } },
+      update: data,
+    });
   }
 
   console.log(
-    `Seeded profile, ${experiences.length} experiences, ${projects.length} projects, ${posts.length} posts.`,
+    `Seeded profile, ${experiences.length} experiences, ${categories.length} categories, ${projects.length} projects, ${posts.length} posts.`,
   );
 }
 
