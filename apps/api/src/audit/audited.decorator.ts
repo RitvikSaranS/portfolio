@@ -6,8 +6,8 @@ export const AUDITED = 'audited';
 
 export interface AuditedOptions {
   entity: string;
-  /** A fixed action, or one derived from the request (e.g. the visibility action). */
-  action: string | ((request: Request) => string);
+  /** A fixed action, or one derived from the request or the handler's result. */
+  action: string | ((request: Request, result: unknown) => string);
 }
 
 /** Records an audit event after the handler succeeds. */

@@ -9,6 +9,7 @@ import {
 import type { Post } from '../generated/prisma/client.js';
 import { toCategoryRef } from '../categories/categories.mapper.js';
 import { toIso } from '../common/utils/dates.js';
+import { toCoverImage } from '../media/media.mapper.js';
 import { readingMinutes } from '../posts/reading-time.js';
 import type { ProjectWithAdminRelations, ProjectWithCategories } from './projects.repository.js';
 
@@ -24,6 +25,7 @@ export function toProjectSummary(project: ProjectWithCategories): ProjectSummary
     repoUrl: project.repoUrl,
     liveUrl: project.liveUrl,
     featured: project.featured,
+    coverImage: toCoverImage(project.coverImage),
     startedAt: toIso(project.startedAt),
     endedAt: toIso(project.endedAt),
     publishedAt: toIso(project.publishedAt),
@@ -83,8 +85,11 @@ export function toAdminProject(project: ProjectWithAdminRelations, now: Date): A
     sortOrder: project.sortOrder,
     startedAt: toIso(project.startedAt),
     endedAt: toIso(project.endedAt),
+    coverImageId: project.coverImageId,
+    coverImage: toCoverImage(project.coverImage),
     notifySubscribers: project.notifySubscribers,
     launchedAt: toIso(project.launchedAt),
+    previewVersion: project.previewVersion,
     seriesPosts: project.posts.map((post) => ({
       id: post.id,
       title: post.title,

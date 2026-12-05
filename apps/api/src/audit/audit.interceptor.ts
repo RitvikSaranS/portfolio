@@ -24,7 +24,8 @@ export class AuditInterceptor implements NestInterceptor {
         const fromResult = (result as { id?: unknown } | undefined)?.id;
         const entityId = typeof fromResult === 'number' ? fromResult : Number(request.params['id']);
         void this.audit.record({
-          action: typeof options.action === 'function' ? options.action(request) : options.action,
+          action:
+            typeof options.action === 'function' ? options.action(request, result) : options.action,
           userId: currentAuth(request)?.user.id,
           entity: options.entity,
           entityId: Number.isInteger(entityId) ? entityId : undefined,

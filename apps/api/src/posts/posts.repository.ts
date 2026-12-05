@@ -6,10 +6,12 @@ import { liveWhere, stateWhere } from '../common/publishing/visibility.js';
 
 const withCategories = {
   categories: { orderBy: { name: 'asc' } },
+  coverImage: true,
 } satisfies Prisma.PostInclude;
 
 const withAdminRelations = {
   categories: { select: { id: true } },
+  coverImage: true,
   project: { select: { id: true, title: true } },
 } satisfies Prisma.PostInclude;
 
@@ -100,6 +102,16 @@ export class PostsRepository {
 
   findByIdForAdmin(id: number): Promise<PostWithAdminRelations | null> {
     return this.prisma.post.findUnique({ where: { id }, include: withAdminRelations });
+  }
+
+  /** Any state: used by preview links. */
+  findByIdWithCategories(id: number): Promise<PostWithCategories | null> {
+    return this.prisma.post.findUnique({ where: { id }, include: withCategories });
+  }
+
+  /** Invalidates every preview link shared so far. */
+  async bumpPreviewVersion(id: number): Promise<void> {
+    await this.prisma.post.update({ where: { id }, data: { previewVersion: { increment: 1 } } });
   }
 
   async create(data: Prisma.PostCreateInput): Promise<number> {

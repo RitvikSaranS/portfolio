@@ -15,6 +15,8 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
  */
 export async function createTestApp({ rateLimit = false } = {}): Promise<INestApplication<App>> {
   process.env['RATE_LIMIT_ENABLED'] = String(rateLimit);
+  // Background jobs run on a timer in the app; tests call them directly instead.
+  process.env['JOBS_ENABLED'] = 'false';
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>();
   configureApp(app);

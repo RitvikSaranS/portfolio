@@ -16,8 +16,11 @@ import {
 } from '@portfolio/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 import { CategoriesService } from '../categories/categories.service.js';
+import { LaunchService } from '../launch/launch.service.js';
 import { applyPublishActionOrThrow } from '../common/publishing/apply-action.js';
 import { paginate, toSkipTake } from '../common/utils/pagination.js';
+import { coverOnCreate, coverOnUpdate } from '../media/cover.js';
+import { MediaService } from '../media/media.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import {
   toAdminPost,
@@ -34,6 +37,8 @@ export class PostsService {
     private readonly posts: PostsRepository,
     private readonly categories: CategoriesService,
     private readonly projects: ProjectsService,
+    private readonly media: MediaService,
+    private readonly launch: LaunchService,
   ) {}
 
   // ---- Public (live only) ----
@@ -84,11 +89,12 @@ export class PostsService {
   }
 
   async create(input: CreatePostInput): Promise<AdminPost> {
-    await this.assertRelations(input.categoryIds, input.projectId);
-    const { categoryIds, projectId, ...fields } = input;
+    await this.assertRelations(input.categoryIds, input.projectId, input.coverImageId);
+    const { categoryIds, projectId, coverImageId, ...fields } = input;
     const id = await this.posts.create({
       ...fields,
       categories: { connect: categoryIds.map((categoryId) => ({ id: categoryId })) },
+      coverImage: coverOnCreate(coverImageId),
       ...(projectId ? { project: { connect: { id: projectId } } } : {}),
     });
     return this.getForAdmin(id);
@@ -108,15 +114,16 @@ export class PostsService {
           : existing.seriesOrder;
     const error = seriesError(projectId, seriesOrder);
     if (error) throw new BadRequestException(error);
-    await this.assertRelations(input.categoryIds, input.projectId);
+    await this.assertRelations(input.categoryIds, input.projectId, input.coverImageId);
 
-    const { categoryIds, projectId: _projectId, ...fields } = input;
+    const { categoryIds, projectId: _projectId, coverImageId, ...fields } = input;
     const data: Prisma.PostUpdateInput = {
       ...fields,
       seriesOrder,
       ...(categoryIds && {
         categories: { set: categoryIds.map((categoryId) => ({ id: categoryId })) },
       }),
+      coverImage: coverOnUpdate(coverImageId),
       ...(input.projectId !== undefined && {
         project: input.projectId ? { connect: { id: input.projectId } } : { disconnect: true },
       }),
@@ -132,6 +139,8 @@ export class PostsService {
     if (!existing) throw new NotFoundException('Post not found');
     const next = applyPublishActionOrThrow(existing, action, new Date());
     await this.posts.update(id, next);
+    // Publishing now: run the go-live steps immediately instead of within the minute.
+    if (action.action === 'publish') await this.launch.launchDue();
     return this.getForAdmin(id);
   }
 
@@ -140,11 +149,33 @@ export class PostsService {
     await this.posts.delete(id);
   }
 
+  // ---- Preview links ----
+
+  /** The saved version in any state, as the public page would show it. */
+  async getPreview(id: number): Promise<{ detail: PostDetail; previewVersion: number } | null> {
+    const post = await this.posts.findByIdWithCategories(id);
+    if (!post) return null;
+    const series = post.projectId
+      ? await this.posts.findLiveSeries(post.projectId, new Date())
+      : null;
+    return {
+      detail: toPostDetail(post, toPostSeries(post.id, series)),
+      previewVersion: post.previewVersion,
+    };
+  }
+
+  async revokePreviews(id: number): Promise<void> {
+    if (!(await this.posts.findByIdForAdmin(id))) throw new NotFoundException('Post not found');
+    await this.posts.bumpPreviewVersion(id);
+  }
+
   private async assertRelations(
     categoryIds: number[] | undefined,
     projectId: number | null | undefined,
+    coverImageId: number | null | undefined,
   ): Promise<void> {
     await this.categories.assertExist(categoryIds);
+    await this.media.assertCover(coverImageId);
     if (projectId && !(await this.projects.exists(projectId))) {
       throw new BadRequestException('The selected project does not exist');
     }

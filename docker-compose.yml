@@ -1,3 +1,4 @@
+# Local services for development. Production uses managed equivalents (RDS, S3, SES).
 services:
   db:
     image: postgres:17-alpine
@@ -16,5 +17,28 @@ services:
       timeout: 5s
       retries: 10
 
+  # S3-compatible storage for images and the resume (stands in for AWS S3).
+  # The API creates the bucket and its CORS rule on startup in development.
+  s3:
+    image: rustfs/rustfs:1.0.7
+    restart: unless-stopped
+    command: /data
+    environment:
+      RUSTFS_ACCESS_KEY: portfolio
+      RUSTFS_SECRET_KEY: portfolio-secret
+    ports:
+      - '59000:9000'
+    volumes:
+      - s3-data:/data
+
+  # Catches every email sent in development (stands in for Amazon SES). Inbox: http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1.34.1
+    restart: unless-stopped
+    ports:
+      - '1025:1025' # SMTP
+      - '8025:8025' # web inbox and API
+
 volumes:
   db-data:
+  s3-data:

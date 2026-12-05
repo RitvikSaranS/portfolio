@@ -16,7 +16,7 @@
     "test": "npm run test --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "db:up": "docker compose up -d db",
+    "db:up": "docker compose up -d",
     "db:down": "docker compose down"
   },
   "devDependencies": {

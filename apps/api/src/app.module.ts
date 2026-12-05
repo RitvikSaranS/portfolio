@@ -1,13 +1,17 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { validateEnv, type Env } from './config/env.js';
 import { HealthController } from './health/health.controller.js';
+import { LaunchModule } from './launch/launch.module.js';
+import { MediaModule } from './media/media.module.js';
 import { PostsModule } from './posts/posts.module.js';
+import { PreviewModule } from './preview/preview.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { RedirectsModule } from './redirects/redirects.module.js';
@@ -23,12 +27,16 @@ import { RedirectsModule } from './redirects/redirects.module.js';
         skipIf: () => !config.get('RATE_LIMIT_ENABLED', { infer: true }),
       }),
     }),
+    ScheduleModule.forRoot(),
     PrismaModule,
     AuditModule,
     AuthModule,
+    LaunchModule,
     CategoriesModule,
     ProjectsModule,
     PostsModule,
+    MediaModule,
+    PreviewModule,
     RedirectsModule,
   ],
   controllers: [HealthController],

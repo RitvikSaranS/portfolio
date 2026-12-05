@@ -9,6 +9,7 @@ import {
 import type { Post } from '../generated/prisma/client.js';
 import { toCategoryRef } from '../categories/categories.mapper.js';
 import { toIso } from '../common/utils/dates.js';
+import { toCoverImage } from '../media/media.mapper.js';
 import type { PostWithAdminRelations, PostWithCategories } from './posts.repository.js';
 import { readingMinutes } from './reading-time.js';
 
@@ -19,6 +20,7 @@ export function toPostSummary(post: PostWithCategories): PostSummary {
     excerpt: post.excerpt,
     categories: post.categories.map(toCategoryRef),
     readingMinutes: readingMinutes(post.content),
+    coverImage: toCoverImage(post.coverImage),
     publishedAt: toIso(post.publishedAt),
   };
 }
@@ -78,7 +80,10 @@ export function toAdminPost(post: PostWithAdminRelations, now: Date): AdminPost 
     canonicalUrl: post.canonicalUrl,
     mediumUrl: post.mediumUrl,
     hashnodeUrl: post.hashnodeUrl,
+    coverImageId: post.coverImageId,
+    coverImage: toCoverImage(post.coverImage),
     notifySubscribers: post.notifySubscribers,
     launchedAt: toIso(post.launchedAt),
+    previewVersion: post.previewVersion,
   };
 }
