@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
   async rewrites() {
     // The few API routes the browser calls go through this site's own origin.
     return [
+      // Sign-in: the session cookie is set on this site's origin (first-party).
+      { source: '/api/auth/:path*', destination: `${API_URL}/auth/:path*` },
       {
         source: '/api/:entity(projects|posts)/:slug/ai-summary',
         destination: `${API_URL}/:entity/:slug/ai-summary`,
