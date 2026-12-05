@@ -19,7 +19,7 @@ async function getProviders(): Promise<AuthProviders> {
 
 export default function LoginPage({ searchParams }: PageProps<'/admin/login'>) {
   return (
-    <div className="flex flex-1 items-center justify-center px-4 py-16">
+    <main id="main" className="flex flex-1 items-center justify-center px-4 py-16">
       <div className="w-full max-w-sm">
         <h1 className="text-2xl font-bold tracking-tight">Sign in</h1>
         <p className="mt-1 text-sm text-muted">Admin access only.</p>
@@ -27,7 +27,7 @@ export default function LoginPage({ searchParams }: PageProps<'/admin/login'>) {
           <LoginOptions searchParams={searchParams} />
         </Suspense>
       </div>
-    </div>
+    </main>
   );
 }
 

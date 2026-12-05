@@ -22,7 +22,7 @@ export default function PanelLayout({ children }: LayoutProps<'/admin'>) {
           </Suspense>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-4 py-8 md:px-10">
+      <main id="main" className="min-w-0 flex-1 px-4 py-8 md:px-10">
         <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>{children}</Suspense>
       </main>
     </div>

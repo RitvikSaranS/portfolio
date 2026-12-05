@@ -1,14 +1,22 @@
 'use client';
 
-import type { AdminCategory, AdminPost, AdminProjectSummary, MediaItem } from '@portfolio/shared';
+import {
+  slugify,
+  type AdminCategory,
+  type AdminPost,
+  type AdminProjectSummary,
+  type MediaItem,
+} from '@portfolio/shared';
 import { CopyButton } from '@/components/copy-button';
 import { toCrossPostMarkdown } from '@/lib/cross-post';
+import { matchTechnologies } from '@/lib/post-import';
 import { siteConfig } from '@/lib/site';
 import { CategoryPicker } from './category-picker';
 import { AiSummaryField, Checkbox, TitleSlugFields } from './common-fields';
 import { ContentEditor } from './content-editor';
 import { CoverPicker } from './cover-picker';
 import { MarkdownEditor } from './markdown-editor';
+import { MarkdownImport } from './markdown-import';
 import { Field, inputClass } from './ui';
 
 interface PostValues {
@@ -86,6 +94,25 @@ export function PostEditor({
       )}
       fields={(values, set) => (
         <>
+          <MarkdownImport
+            hasContent={Boolean(values.title || values.content)}
+            onImport={(imported) => {
+              const live = post?.state === 'live';
+              if (imported.title) set('title', imported.title);
+              if (!live && (imported.slug || imported.title)) {
+                set('slug', slugify(imported.slug || imported.title!));
+              }
+              if (imported.excerpt) set('excerpt', imported.excerpt);
+              set('content', imported.content);
+              if (imported.aiSummary) set('aiSummary', imported.aiSummary);
+              if (imported.canonicalUrl) set('canonicalUrl', imported.canonicalUrl);
+              const tech = matchTechnologies(imported.technologies, categories);
+              if (tech.ids.length) set('categoryIds', tech.ids);
+              return tech.unknown.length
+                ? `Imported. Not in your technologies yet (add them under Technologies, then select them): ${tech.unknown.join(', ')}.`
+                : null;
+            }}
+          />
           <TitleSlugFields
             title={values.title}
             slug={values.slug}

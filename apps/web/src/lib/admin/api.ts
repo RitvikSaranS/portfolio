@@ -1,5 +1,6 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
+import { internalHeaders } from '../internal';
 import { redirect } from 'next/navigation';
 
 const API_URL = process.env.API_URL ?? 'http://localhost:4000/api';
@@ -30,6 +31,7 @@ export async function adminRequest(
     method: init.method ?? 'GET',
     headers: {
       accept: 'application/json',
+      ...internalHeaders(),
       cookie: (await cookies()).toString(),
       // So the API's audit log and sign-in alerts show the admin's browser, not this server.
       ...forwarded(incoming, ['user-agent', 'x-forwarded-for']),
