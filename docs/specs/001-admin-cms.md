@@ -10,6 +10,7 @@
 
 **Changelog**
 
+- v3 (2026-12-05): added the on-demand **AI summary** for projects and posts (10.11, AC35–AC38); email provider decided: **Amazon SES** (7.6); sender address recommendation (D12); new decision D14.
 - v2 (2026-12-05): clarified how projects and posts relate (10.4); added scheduling for projects and posts (Section 6), the newsletter with double opt-in and email announcements (Section 7), and acceptance criteria AC23–AC34. Confirmed: projects and posts are dynamic and editable; sign-in by username/password or Google.
 - v1 (2026-12-05): first draft.
 
@@ -148,6 +149,7 @@ model Project {
   type              ProjectType   @default(PERSONAL)
   company           String?                    // required when PROFESSIONAL
   highlights        String[]                   // up to 5 key results shown first (D8)
+  aiSummary         String?                    // saved "AI summary", loaded on click (10.11)
   status            ContentStatus @default(DRAFT)
   publishedAt       DateTime?                  // go-live time; in the future = scheduled
   notifySubscribers Boolean       @default(true)
@@ -165,6 +167,7 @@ model Post {
   notifySubscribers Boolean       @default(true)
   launchedAt        DateTime?
   categories        Category[]                 // replaces tags String[]
+  aiSummary         String?                    // saved "AI summary", loaded on click (10.11)
   projectId         Int?
   project           Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
   seriesOrder       Int?                       // "Part N"; only with projectId
@@ -260,16 +263,17 @@ model AuditLog {
 
 ### 5.2 Rules
 
-| Rule                                                               | Enforced in                           |
-| ------------------------------------------------------------------ | ------------------------------------- |
-| A `PROFESSIONAL` project must have a `company`                     | Shared schema (refinement)            |
-| `seriesOrder` requires `projectId`; unique per project             | Schema + DB constraint (409 on clash) |
-| Only **live** items (Section 6.1) are returned by public endpoints | One shared repository query helper    |
-| Deleting a project keeps its posts and unlinks them (D6)           | DB `onDelete: SetNull`                |
-| A category in use cannot be deleted; merge it instead              | Service → 409                         |
-| Changing a live item's slug records a `SlugRedirect` (D5)          | Service, in one transaction           |
-| `highlights`: at most 5 entries, each up to 160 characters         | Shared schema                         |
-| An email is sent at most once per `dedupeKey`                      | DB unique constraint                  |
+| Rule                                                                                      | Enforced in                           |
+| ----------------------------------------------------------------------------------------- | ------------------------------------- |
+| A `PROFESSIONAL` project must have a `company`                                            | Shared schema (refinement)            |
+| `seriesOrder` requires `projectId`; unique per project                                    | Schema + DB constraint (409 on clash) |
+| Only **live** items (Section 6.1) are returned by public endpoints                        | One shared repository query helper    |
+| Deleting a project keeps its posts and unlinks them (D6)                                  | DB `onDelete: SetNull`                |
+| A category in use cannot be deleted; merge it instead                                     | Service → 409                         |
+| Changing a live item's slug records a `SlugRedirect` (D5)                                 | Service, in one transaction           |
+| `highlights`: at most 5 entries, each up to 160 characters                                | Shared schema                         |
+| `aiSummary`: up to 1,200 characters; plain text with simple Markdown (bold, bullet lists) | Shared schema                         |
+| An email is sent at most once per `dedupeKey`                                             | DB unique constraint                  |
 
 ### 5.3 Data migration
 
@@ -405,9 +409,33 @@ EmailOutbox (QUEUED) ─▶ sender job (every 10 s, batch of 20, provider rate l
 - The **outbox pattern** means publishing never waits on the email provider, and nothing is lost if the API restarts.
 - **Provider behind an interface:** an `EmailSender` interface with one implementation per provider (the Strategy pattern), selected by `EMAIL_PROVIDER`:
   - `smtp` for development: [Mailpit](https://mailpit.axllent.org) in docker-compose catches every email, viewable at `http://localhost:8025`. **No real email is ever sent from a dev machine.**
-  - `ses` (or `resend`) in production ([D10](#14-decisions)).
+  - `ses` in production: **Amazon SES**, decided in [D10](#14-decisions). Setup in 7.6.
 - **Deliverability:** production sending needs a domain with SPF, DKIM and DMARC records. That's part of deployment; until then, the newsletter runs fully against Mailpit.
 - **Later:** handling bounce and complaint notifications from the provider, to stop emailing dead addresses automatically.
+
+### 7.6 Amazon SES setup
+
+Production email goes through **Amazon SES** (D10), using the AWS SDK v3 (`@aws-sdk/client-sesv2`, `SendEmail`).
+
+| Step                         | What and why                                                                                                                                                                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Own a domain              | SES can't send as `@gmail.com`: Gmail's DMARC policy would send those emails to spam or reject them. The newsletter needs your own domain (D12).                                                                              |
+| 2. Verify the domain in SES  | Region **ap-south-1 (Mumbai)**, close to you. Turn on **Easy DKIM**: SES gives 3 CNAME records to add to DNS, so every email is cryptographically signed by your domain.                                                      |
+| 3. Custom MAIL FROM          | Use a subdomain such as `mail.<domain>` (an MX + SPF TXT record) so SPF passes **and aligns** with your domain.                                                                                                               |
+| 4. DMARC                     | Add a TXT record at `_dmarc.<domain>`: start with `p=none` plus a report address, then move to `p=quarantine` once reports look clean. Gmail and Yahoo require DMARC for bulk senders.                                        |
+| 5. Leave the sandbox         | New SES accounts can only email verified addresses, at most 200 per day. Request production access in the SES console, describing the double opt-in newsletter and one-click unsubscribe; approval usually takes about a day. |
+| 6. Credentials               | On AWS hosting, use an **IAM role** that allows only `ses:SendEmail` for that identity, with no access keys in env files. Locally, SES isn't used at all (Mailpit).                                                           |
+| 7. Configuration set (later) | Route bounce and complaint events to SNS for automatic suppression (the "later" item in Section 15). Until then, SES's own account-level suppression list blocks known-bad addresses.                                         |
+
+**Sender addresses** (D12)
+
+| Header      | Value                                      | Why                                                                       |
+| ----------- | ------------------------------------------ | ------------------------------------------------------------------------- |
+| From        | `Ritvik Saran S <newsletter@<domain>>`     | Readers see your name; a dedicated mailbox keeps newsletter mail separate |
+| Reply-To    | `hello@<domain>` (forwarded to your Gmail) | Replies are welcome, and replies improve deliverability; avoid `noreply@` |
+| Return-Path | `bounce@mail.<domain>` (set by MAIL FROM)  | SPF alignment                                                             |
+
+Confirmation and welcome emails use the same From address, so readers learn to trust one sender.
 
 ## 8. API contract
 
@@ -415,19 +443,20 @@ All routes are under `/api`. Bodies are JSON and validated by schemas in `packag
 
 ### 8.1 Public (no auth; live content only)
 
-| Method | Route                      | Query / notes                                                                                                                      |
-| ------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/projects`                | `type`, `tech` (category slugs, comma-separated, match **all**), `q` (title search, case-insensitive), `featured`, `page`, `limit` |
-| GET    | `/projects/:slug`          | Adds `categories`, `highlights`, and `series` (live posts, ordered by part)                                                        |
-| GET    | `/posts`                   | `tech`, `q`, `project` (slug), `page`, `limit`                                                                                     |
-| GET    | `/posts/:slug`             | Adds `project` and `series: { part, total, previous, next }`                                                                       |
-| GET    | `/categories`              | With counts of live projects and posts; empty categories hidden                                                                    |
-| GET    | `/categories/:slug`        | Category only; the tech page uses the list endpoints with `tech=`                                                                  |
-| GET    | `/redirects/:entity/:slug` | New slug for an old one, or 404                                                                                                    |
-| POST   | `/newsletter/subscribe`    | `{ email, website }` (`website` is the honeypot). Always **202**                                                                   |
-| POST   | `/newsletter/confirm`      | `{ token }` → 200, or 400 "link expired or already used"                                                                           |
-| POST   | `/newsletter/unsubscribe`  | `{ token }`, or a form-encoded one-click POST with `?token=` → 200                                                                 |
-| GET    | `/health`                  |                                                                                                                                    |
+| Method | Route                                                   | Query / notes                                                                                                                                                                              |
+| ------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/projects`                                             | `type`, `tech` (category slugs, comma-separated, match **all**), `q` (title search, case-insensitive), `featured`, `page`, `limit`                                                         |
+| GET    | `/projects/:slug`                                       | Adds `categories`, `highlights`, and `series` (live posts, ordered by part)                                                                                                                |
+| GET    | `/posts`                                                | `tech`, `q`, `project` (slug), `page`, `limit`                                                                                                                                             |
+| GET    | `/posts/:slug`                                          | Adds `project` and `series: { part, total, previous, next }`                                                                                                                               |
+| GET    | `/projects/:slug/ai-summary`, `/posts/:slug/ai-summary` | `{ summary, updatedAt }` for a **live** item; 404 if the item isn't live or has no summary. Detail responses include `hasAiSummary: boolean` so the page knows whether to show the button. |
+| GET    | `/categories`                                           | With counts of live projects and posts; empty categories hidden                                                                                                                            |
+| GET    | `/categories/:slug`                                     | Category only; the tech page uses the list endpoints with `tech=`                                                                                                                          |
+| GET    | `/redirects/:entity/:slug`                              | New slug for an old one, or 404                                                                                                                                                            |
+| POST   | `/newsletter/subscribe`                                 | `{ email, website }` (`website` is the honeypot). Always **202**                                                                                                                           |
+| POST   | `/newsletter/confirm`                                   | `{ token }` → 200, or 400 "link expired or already used"                                                                                                                                   |
+| POST   | `/newsletter/unsubscribe`                               | `{ token }`, or a form-encoded one-click POST with `?token=` → 200                                                                                                                         |
+| GET    | `/health`                                               |                                                                                                                                                                                            |
 
 ### 8.2 Authentication
 
@@ -526,7 +555,7 @@ Tokens are never placed in `localStorage` or readable by JavaScript.
 
 ### 9.6 One origin
 
-Next.js rewrites `/api/auth/*` and `/api/newsletter/*` to the NestJS API, so the browser only talks to the site's own origin and the session cookie is first-party. Admin pages read data on the Next.js server, which forwards the session cookie. `/internal/revalidate` accepts only requests carrying `REVALIDATE_SECRET`.
+Next.js rewrites `/api/auth/*`, `/api/newsletter/*` and the `/api/*/:slug/ai-summary` endpoints to the NestJS API, so the browser only talks to the site's own origin and the session cookie is first-party. Admin pages read data on the Next.js server, which forwards the session cookie. `/internal/revalidate` accepts only requests carrying `REVALIDATE_SECRET`.
 
 ### 9.7 Rate limits (per IP, `@nestjs/throttler`)
 
@@ -559,15 +588,15 @@ Recorded with time, IP and user agent:
 
 New environment variables, all validated at startup:
 
-| Variable                                                                                | Purpose                                          |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `SITE_ORIGIN`                                                                           | Public site URL (origin checks, links in emails) |
-| `TOTP_ENCRYPTION_KEY`                                                                   | 32 bytes, base64 (D1)                            |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `ADMIN_GOOGLE_EMAIL` | Google sign-in; if missing, the button is hidden |
-| `EMAIL_PROVIDER`, `EMAIL_FROM`, `SMTP_URL` / provider keys                              | Email sending (D10, D12)                         |
-| `NEWSLETTER_TOKEN_SECRET`                                                               | Signs unsubscribe tokens                         |
-| `WEB_INTERNAL_URL`, `REVALIDATE_SECRET`                                                 | Launch processor → website cache refresh         |
-| `OWNER_TIMEZONE`                                                                        | Scheduling display, default `Asia/Kolkata` (D13) |
+| Variable                                                                                                                                 | Purpose                                          |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `SITE_ORIGIN`                                                                                                                            | Public site URL (origin checks, links in emails) |
+| `TOTP_ENCRYPTION_KEY`                                                                                                                    | 32 bytes, base64 (D1)                            |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `ADMIN_GOOGLE_EMAIL`                                                  | Google sign-in; if missing, the button is hidden |
+| `EMAIL_PROVIDER` (`smtp` \| `ses`), `EMAIL_FROM`, `EMAIL_REPLY_TO`, `SMTP_URL` (dev), `AWS_REGION` (prod; credentials from the IAM role) | Email sending (7.6)                              |
+| `NEWSLETTER_TOKEN_SECRET`                                                                                                                | Signs unsubscribe tokens                         |
+| `WEB_INTERNAL_URL`, `REVALIDATE_SECRET`                                                                                                  | Launch processor → website cache refresh         |
+| `OWNER_TIMEZONE`                                                                                                                         | Scheduling display, default `Asia/Kolkata` (D13) |
 
 `ADMIN_API_KEY` is **removed**.
 
@@ -646,14 +675,16 @@ Home, About, Contact, the header and the footer import it. To change them, edit 
 
 1. Title, Professional/Personal badge, company, role, timeline
 2. **Key results** (`highlights`)
-3. Technologies, as chips linking to `/tech/[slug]`
-4. Live and source links
-5. Case study (Markdown)
-6. **Series:** "Writing about this project", the posts in part order
+3. **✨ AI summary** button, if a summary is saved (10.11)
+4. Technologies, as chips linking to `/tech/[slug]`
+5. Live and source links
+6. Case study (Markdown)
+7. **Series:** "Writing about this project", the posts in part order
 
 ### 10.6 Blog
 
 - The list gets technology filters and search, like projects.
+- A post page shows the **✨ AI summary** button under the TL;DR, if a summary is saved (10.11).
 - Posts in a series show "Part 2 of 4 · _AI-driven Legacy Modernization_" with previous/next links.
 - A newsletter signup appears at the end of every post.
 
@@ -690,6 +721,7 @@ The technology name and group, then "Projects using it" and "Posts about it". Pr
   - category multi-select that can create categories on the fly
   - post editor: project select + part number
   - status badge (Draft / Scheduled for … / Live)
+  - **AI summary** field with a character counter and a preview that plays the same animation visitors see
   - actions: **Save draft**, **Publish now**, **Schedule…**, **Cancel schedule**, **Unpublish**, **Delete** (confirmed), **View on site**
   - **"Email subscribers when this goes live"** checkbox, on by default and locked once launched; **Send test email to me**
   - a warning before leaving with unsaved changes
@@ -698,6 +730,33 @@ The technology name and group, then "Projects using it" and "Posts about it". Pr
   2. Call the admin API, forwarding the session cookie.
   3. Call `updateTag(...)` for the affected tags.
 - **Route protection:** each `/admin/*` page (except login) checks `/api/auth/me` on the server and redirects to the login page if signed out. The API enforces sessions independently, so the page check is for UX only.
+
+### 10.11 AI summary
+
+A one-click summary for readers in a hurry, styled like a search engine's AI overview. The text is **written and saved in advance** (D14), not generated live, so it is instant, free, and exactly what you approved.
+
+**Behaviour**
+
+1. The project or post page shows a pill button: **✨ AI summary**. It is hidden if no summary is saved.
+2. On click, the page fetches the summary from the API (`GET /api/{projects,posts}/:slug/ai-summary`, through the website's own origin). It isn't part of the initial page load, which keeps pages light.
+3. A panel expands with the animation below, then shows the text.
+4. Clicking again collapses it. A second open replays a short version of the reveal; there's no second fetch.
+
+**Animation** (CSS only, no animation library)
+
+| Step     | Duration                                         | What the visitor sees                                                                                                                 |
+| -------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Thinking | at least 700 ms, even if the data arrives sooner | A sparkle icon gently pulsing, "Generating summary…", and 3–4 grey skeleton lines with a moving gradient shimmer in the accent colour |
+| Reveal   | about 1–1.5 s total                              | The text fades in word by word (staggered), like it's being written; bullets appear one after another                                 |
+| Done     |                                                  | Full text, a small label "AI summary · may not capture every detail", and a collapse control                                          |
+
+**Rules**
+
+- `prefers-reduced-motion`: no shimmer and no word-by-word reveal; the text simply appears.
+- Accessibility: the button has `aria-expanded`; the panel is an `aria-live="polite"` region, so screen readers announce the text once it is ready.
+- If the request fails: "Couldn't load the summary" with a **Try again** link. The rest of the page is unaffected.
+- Caching: the endpoint's response is cached like other content and is refreshed when the item is saved (same tags).
+- Not included in newsletter emails, which already carry the TL;DR or summary.
 
 ## 11. Non-functional requirements
 
@@ -762,37 +821,45 @@ The technology name and group, then "Projects using it" and "Posts about it". Pr
 - [ ] AC33. 🔒 The subscribe endpoint enforces its rate limits, and a filled honeypot gets a fake success with no email sent.
 - [ ] AC34. Content that was live before the migration is never announced.
 
+**AI summary**
+
+- [ ] AC35. The ✨ AI summary button appears only on items with a saved summary, and the summary text is not in the initial page HTML.
+- [ ] AC36. Clicking it shows the thinking state for at least 700 ms, then reveals the saved text; with reduced motion enabled, the text appears without animation.
+- [ ] AC37. 🔒 The summary of a draft or scheduled item is never returned by the public endpoint (404).
+- [ ] AC38. Editing the summary in the admin updates what visitors see on their next click.
+
 ## 13. Rollout plan
 
 Each phase ends with lint, tests, e2e and a build passing, plus Conventional Commits. `docs/architecture.md` is updated in the same phase.
 
-| Phase                          | Scope                                                                                                                                                                                              | Needs decisions | Done when                       |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ------------------------------- |
-| **1. Data model & publishing** | Category; project type/company/highlights; `ContentStatus` + states for both entities; series; SlugRedirect; `launchedAt`/`notifySubscribers`; migration (5.3); shared schemas; public API filters | D5–D8           | AC1–AC6, AC23 (visibility part) |
-| **2. Static pages**            | `content/site.ts`; Home/About read it; `/contact`; profile module and tables removed                                                                                                               | D3, D9          | AC11, AC12                      |
-| **3. Public site**             | Project tabs, filters and search; project page order; series UI; `/tech/[slug]`; blog filters; tag redirects; sitemap                                                                              | none            | AC7–AC10                        |
-| **4. Auth backend**            | User, Session, AuditLog; argon2id; TOTP (if D1); Google OIDC; guards; rate limits; headers; `admin:create` CLI; remove the API key                                                                 | D1, D2          | AC13–AC19, AC22                 |
-| **5. Admin UI & scheduling**   | Login, dashboard, editors with preview and scheduling, categories, security page; Server Actions + `updateTag`; launch processor + `/internal/revalidate`                                          | D13             | AC20, AC21, AC23, AC24          |
-| **6. Newsletter & email**      | Subscriber + EmailOutbox; `EmailSender` (SMTP/Mailpit + production provider); React Email templates; signup UI, confirm/unsubscribe pages; announcements; test email; admin subscribers page       | D10–D12         | AC25–AC34                       |
-| **7. Hardening & docs**        | CSP, `robots.txt`, accessibility pass, README (incl. Google and email setup) and architecture update                                                                                               | none            | All ACs ticked                  |
+| Phase                          | Scope                                                                                                                                                                                                                        | Needs decisions | Done when                       |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ------------------------------- |
+| **1. Data model & publishing** | Category; project type/company/highlights/aiSummary; post aiSummary; `ContentStatus` + states for both entities; series; SlugRedirect; `launchedAt`/`notifySubscribers`; migration (5.3); shared schemas; public API filters | D5–D8           | AC1–AC6, AC23 (visibility part) |
+| **2. Static pages**            | `content/site.ts`; Home/About read it; `/contact`; profile module and tables removed                                                                                                                                         | D3, D9          | AC11, AC12                      |
+| **3. Public site**             | Project tabs, filters and search; project page order; series UI; `/tech/[slug]`; blog filters; tag redirects; sitemap; AI summary button, animation and endpoint                                                             | none            | AC7–AC10, AC35–AC37             |
+| **4. Auth backend**            | User, Session, AuditLog; argon2id; TOTP (if D1); Google OIDC; guards; rate limits; headers; `admin:create` CLI; remove the API key                                                                                           | D1, D2          | AC13–AC19, AC22                 |
+| **5. Admin UI & scheduling**   | Login, dashboard, editors with preview and scheduling, categories, security page; Server Actions + `updateTag`; launch processor + `/internal/revalidate`                                                                    | D13             | AC20, AC21, AC23, AC24, AC38    |
+| **6. Newsletter & email**      | Subscriber + EmailOutbox; `EmailSender` (SMTP/Mailpit + production provider); React Email templates; signup UI, confirm/unsubscribe pages; announcements; test email; admin subscribers page                                 | D10–D12         | AC25–AC34                       |
+| **7. Hardening & docs**        | CSP, `robots.txt`, accessibility pass, README (incl. Google and email setup) and architecture update                                                                                                                         | none            | All ACs ticked                  |
 
 ## 14. Decisions
 
-| ID  | Question                                                                                 | Recommendation                                                                                                                                     | Answer    |
-| --- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| D1  | Also require an authenticator code (TOTP) for username/password sign-in?                 | **Yes.** It's the strongest single protection for the password path; Google sign-in stays one click.                                               | _pending_ |
-| D2  | Google sign-in needs an OAuth client from Google Cloud Console (only you can create it). | Build it; the Google button stays hidden until the keys exist. Setup steps go in the README.                                                       | _pending_ |
-| D3  | Show phone +91 95260 67536 publicly? Add WhatsApp?                                       | Yes to both, as requested; scraping is a known trade-off.                                                                                          | _pending_ |
-| D4  | Image uploads in v1?                                                                     | **No.** Image URLs in v1; uploads (e.g. S3) in a later spec.                                                                                       | _pending_ |
-| D5  | Keep old URLs working when a slug changes?                                               | **Yes**, via `SlugRedirect`.                                                                                                                       | _pending_ |
-| D6  | Deleting a project with series posts?                                                    | **Unlink** the posts and keep them.                                                                                                                | _pending_ |
-| D7  | Replace post tags with categories?                                                       | **Yes**, one vocabulary for the whole site.                                                                                                        | _pending_ |
-| D8  | Add `highlights` (key results) to projects?                                              | **Yes**: recruiters read these first.                                                                                                              | _pending_ |
-| D9  | Resume PDF for the header button?                                                        | Export `resume.tex` to PDF and put it in `apps/web/public/`.                                                                                       | _pending_ |
-| D10 | Production email provider?                                                               | **AWS SES**: about $0.10 per 1,000 emails, and you already know AWS. Alternative: **Resend** (simplest setup, free tier). Dev always uses Mailpit. | _pending_ |
-| D11 | Announcement emails: teaser + link, or the full article?                                 | **Teaser + link.** Renders reliably everywhere and brings readers to the site.                                                                     | _pending_ |
-| D12 | Sender identity?                                                                         | `Ritvik Saran S <newsletter@your-domain>`; needs the domain you'll deploy on.                                                                      | _pending_ |
-| D13 | Timezone for scheduling?                                                                 | `Asia/Kolkata`, configurable.                                                                                                                      | _pending_ |
+| ID  | Question                                                                                 | Recommendation                                                                                                                                                                                                                                                                  | Answer                   |
+| --- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| D1  | Also require an authenticator code (TOTP) for username/password sign-in?                 | **Yes.** It's the strongest single protection for the password path; Google sign-in stays one click.                                                                                                                                                                            | _pending_                |
+| D2  | Google sign-in needs an OAuth client from Google Cloud Console (only you can create it). | Build it; the Google button stays hidden until the keys exist. Setup steps go in the README.                                                                                                                                                                                    | _pending_                |
+| D3  | Show phone +91 95260 67536 publicly? Add WhatsApp?                                       | Yes to both, as requested; scraping is a known trade-off.                                                                                                                                                                                                                       | _pending_                |
+| D4  | Image uploads in v1?                                                                     | **No.** Image URLs in v1; uploads (e.g. S3) in a later spec.                                                                                                                                                                                                                    | _pending_                |
+| D5  | Keep old URLs working when a slug changes?                                               | **Yes**, via `SlugRedirect`.                                                                                                                                                                                                                                                    | _pending_                |
+| D6  | Deleting a project with series posts?                                                    | **Unlink** the posts and keep them.                                                                                                                                                                                                                                             | _pending_                |
+| D7  | Replace post tags with categories?                                                       | **Yes**, one vocabulary for the whole site.                                                                                                                                                                                                                                     | _pending_                |
+| D8  | Add `highlights` (key results) to projects?                                              | **Yes**: recruiters read these first.                                                                                                                                                                                                                                           | _pending_                |
+| D9  | Resume PDF for the header button?                                                        | Export `resume.tex` to PDF and put it in `apps/web/public/`.                                                                                                                                                                                                                    | _pending_                |
+| D10 | Production email provider?                                                               | Amazon SES                                                                                                                                                                                                                                                                      | **Amazon SES** ✅        |
+| D11 | Announcement emails: teaser + link, or the full article?                                 | **Teaser + link.** Renders reliably everywhere and brings readers to the site.                                                                                                                                                                                                  | _pending_                |
+| D12 | Sender identity?                                                                         | From `Ritvik Saran S <newsletter@<domain>>`, Reply-To `hello@<domain>` (7.6). Needs a domain: e.g. `ritviksaran.dev`, `ritviksaran.com` or `codebyritvik.dev` (matches your Gmail handle). Check availability; `.dev` is HTTPS-only by design, a good fit for a developer site. | _pending: which domain?_ |
+| D13 | Timezone for scheduling?                                                                 | `Asia/Kolkata`, configurable.                                                                                                                                                                                                                                                   | _pending_                |
+| D14 | Where does the AI summary text come from?                                                | Generate it with an AI model from the content, review it, then save it, so the "AI summary" label stays truthful. Later: a **Generate** button in the editor (e.g. Claude via Amazon Bedrock) that drafts it for you to edit; still saved, never live.                          | _pending_                |
 
 ## 15. Out of scope / later
 
