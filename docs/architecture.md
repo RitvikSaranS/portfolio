@@ -2,7 +2,7 @@
 
 > **Status:** describes the system **as it is today**. Keep it in sync with the code: when a spec in [`specs/`](specs/) is implemented, update this file in the same change.
 >
-> Last updated: 2026-12-05 ([Spec 001](specs/001-admin-cms.md) phases 1–2: categories, publishing states, series, static pages).
+> Last updated: 2026-12-05 ([Spec 001](specs/001-admin-cms.md) phases 1–3: categories, publishing states, series, static pages, public site and reading experience).
 
 ## 1. Overview
 
@@ -150,22 +150,30 @@ Rules:
 
 ### 5.2 Routes
 
-| URL                                         | Rendering                                                                   | Content                                           |
-| ------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------- |
-| `/`                                         | Static (cached)                                                             | Hero, skills, featured projects, latest posts     |
-| `/projects`                                 | Static                                                                      | All live projects                                 |
-| `/projects/[slug]`                          | Prerendered for known slugs; unknown slugs stream in (Partial Prerendering) | Case study                                        |
-| `/blog`, `/blog/[slug]`, `/blog/tags/[tag]` | Same pattern                                                                | Posts; TL;DR box; cross-post links; canonical URL |
-| `/about`                                    | Static (`content/site.ts`)                                                  | Long bio, experience timeline, skills             |
-| `/contact`                                  | Static (`content/site.ts`)                                                  | Email (mail app + Copy), LinkedIn, GitHub         |
-| `/sitemap.xml`                              | Static                                                                      | All public URLs                                   |
+| URL                                           | Rendering                                                  | Content                                                                   |
+| --------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `/`                                           | Static (cached)                                            | Availability banner, hero, skills, featured projects, latest posts        |
+| `/projects`                                   | Static shell; results stream in (they read `searchParams`) | All / Professional / Personal tabs, technology filter, search as you type |
+| `/projects/[slug]`                            | Prerendered for known slugs; unknown slugs stream in       | Key results, AI summary, case study with table of contents, series        |
+| `/blog`                                       | Like `/projects`                                           | Technology filter and search                                              |
+| `/blog/[slug]`                                | Like `/projects/[slug]`                                    | TL;DR, AI summary, table of contents, reading progress, series navigation |
+| `/tech/[slug]`                                | Prerendered per category                                   | Projects and posts using one technology                                   |
+| `/about`, `/contact`                          | Static (`content/site.ts`)                                 | Bio, experience, skills / email (mail app + Copy), LinkedIn, GitHub       |
+| `/rss.xml`, `/sitemap.xml`                    | Static (cached)                                            | 20 latest posts / every public URL                                        |
+| `opengraph-image` (root, project, post, tech) | Generated on request                                       | 1200×630 link-preview images (`lib/og.tsx`)                               |
 
-Dynamic routes await `params` inside `<Suspense>`. An unknown slug renders the not-found UI with `noindex`, but HTTP status 200 (a side effect of streaming).
+- Filters live in the URL (`?type=professional&tech=kafka,nestjs&q=saas`), so a filtered view can be shared. Selecting several technologies narrows the results (AND).
+- `/blog/tags/:tag` redirects (308) to `/tech/:tag` (`next.config.ts`). A renamed project or post redirects from its old slug (`permanentRedirect` after `/api/redirects`).
+- The browser's only direct API call is the AI summary: `next.config.ts` rewrites `/api/{projects,posts}/:slug/ai-summary` to the API, so the browser stays on the site's origin.
+
+Dynamic routes await `params` and `searchParams` inside `<Suspense>`. An unknown slug renders the not-found UI with `noindex`, but HTTP status 200 (a side effect of streaming).
 
 ### 5.3 UI
 
 - Tailwind CSS 4; theme colours as CSS variables in `app/globals.css`; dark mode follows the OS.
-- One `Markdown` component (react-markdown + GFM, raw HTML disabled) renders all long-form text.
+- **Markdown** (`components/markdown/`): one pipeline (`lib/markdown/plugins.ts`) for every long-form text: GitHub-Flavoured Markdown, GitHub-style callouts (`> [!NOTE]`), heading anchors, figures with captions, external-link markers, scrollable tables. Raw HTML stays disabled. Code is highlighted by **Shiki on the server** (light and dark themes, language label, Copy button); the renderer is a `'use cache'` component, so each text is highlighted once.
+- **Table of contents** from H2/H3 (`lib/markdown/headings.ts`, same ids as `rehype-slug`) when there are at least 3: a sticky sidebar from 1280 px, a collapsible box below. Posts also get a reading progress bar.
+- **AI summary** (`components/reading/ai-summary.tsx`): fetched on click, at least 700 ms of "thinking" (pulsing sparkle and shimmering skeleton), then a word-by-word reveal. With reduced motion the text appears at once.
 
 ## 6. Content management (today)
 
