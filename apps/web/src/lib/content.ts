@@ -1,5 +1,6 @@
 import 'server-only';
 import { cacheLife, cacheTag } from 'next/cache';
+import { cacheTags } from '@portfolio/shared';
 import type {
   CategoryWithCounts,
   Paginated,
@@ -9,6 +10,7 @@ import type {
   ProjectSummary,
   ProjectTypeCounts,
   RedirectEntity,
+  ResumeInfo,
   SlugRedirectTarget,
 } from '@portfolio/shared';
 import { apiGet } from './api-client';
@@ -19,15 +21,8 @@ import { apiGet } from './api-client';
  * is the safety net.
  */
 
-/** Cache tags, shared with the code that refreshes them. */
-export const tags = {
-  projects: 'projects',
-  project: (slug: string) => `project:${slug}`,
-  posts: 'posts',
-  post: (slug: string) => `post:${slug}`,
-  categories: 'categories',
-  redirects: 'redirects',
-} as const;
+/** Cache tags, shared with the code that refreshes them (admin actions and the API). */
+const tags = cacheTags;
 
 const LIST_LIMIT = 50;
 
@@ -113,6 +108,14 @@ export async function getRedirect(entity: RedirectEntity, slug: string): Promise
     `/redirects/${entity}/${encodeURIComponent(slug)}`,
   );
   return target?.slug ?? null;
+}
+
+/** Whether a resume has been uploaded (the header shows a Resume button if so). */
+export async function getResumeInfo(): Promise<ResumeInfo> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(tags.resume);
+  return (await apiGet<ResumeInfo>('/resume/info')) ?? { available: false, updatedAt: null };
 }
 
 function emptyPage<T>(): Paginated<T> {

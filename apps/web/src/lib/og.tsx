@@ -1,3 +1,4 @@
+import type { CoverImage } from '@portfolio/shared';
 import { ImageResponse } from 'next/og';
 import { site } from '@/content/site';
 
@@ -87,4 +88,20 @@ export function renderOgImage({
     </div>,
     ogSize,
   );
+}
+
+/**
+ * Link-preview images for an item with a cover (spec 001, 9.4): the cover replaces
+ * the generated card. A page's own openGraph.images takes precedence over its
+ * opengraph-image file. Crawlers follow the /media redirect to the image.
+ */
+export function coverOgImages(cover: CoverImage | null) {
+  if (!cover) return undefined;
+  return [
+    {
+      url: cover.path,
+      alt: cover.alt,
+      ...(cover.width && cover.height && { width: cover.width, height: cover.height }),
+    },
+  ];
 }

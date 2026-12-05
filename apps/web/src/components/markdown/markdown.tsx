@@ -5,7 +5,7 @@ import type { ShikiTransformer } from 'shiki';
 import type { Options } from 'react-markdown';
 import { rehypePlugins, remarkPlugins } from '@/lib/markdown/plugins';
 import { CodeBlock } from './code-block';
-import { baseComponents } from './markdown-components';
+import { PROSE_CLASS, baseComponents } from './markdown-components';
 
 /** Exposes the code block's language to the CodeBlock header. */
 const languageLabel: ShikiTransformer = {
@@ -35,7 +35,7 @@ export async function Markdown({ content }: { content: string }) {
   'use cache';
   cacheLife('max');
   return (
-    <div className="prose prose-zinc max-w-none dark:prose-invert prose-headings:scroll-mt-20 prose-headings:tracking-tight prose-a:text-accent">
+    <div className={PROSE_CLASS}>
       <MarkdownAsync
         remarkPlugins={remarkPlugins}
         rehypePlugins={[...rehypePlugins, shiki]}

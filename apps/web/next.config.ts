@@ -29,6 +29,9 @@ const nextConfig: NextConfig = {
         source: '/api/:entity(projects|posts)/:slug/ai-summary',
         destination: `${API_URL}/:entity/:slug/ai-summary`,
       },
+      // Images and the resume: stable URLs that redirect to short-lived S3 links.
+      { source: '/media/:path*', destination: `${API_URL}/media/:path*` },
+      { source: '/resume', destination: `${API_URL}/resume` },
     ];
   },
 };

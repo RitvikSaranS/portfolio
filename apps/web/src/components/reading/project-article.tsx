@@ -1,46 +1,24 @@
-import type { Metadata } from 'next';
-import Link from 'next/link';
-import { notFound, permanentRedirect } from 'next/navigation';
-import { Suspense } from 'react';
+import type { ProjectDetail } from '@portfolio/shared';
 import { CategoryList } from '@/components/category-list';
-import { Container } from '@/components/container';
+import { CoverImage } from '@/components/cover-image';
 import { ExternalLink } from '@/components/external-link';
 import { KeyResults } from '@/components/key-results';
 import { Markdown } from '@/components/markdown';
 import { ProjectTypeBadge } from '@/components/project-type-badge';
-import { AiSummary } from '@/components/reading/ai-summary';
-import { SeriesList } from '@/components/reading/series-list';
-import { WithToc } from '@/components/reading/with-toc';
-import { getProject, getProjects, getRedirect } from '@/lib/content';
 import { formatDateRange } from '@/lib/format';
 import { extractHeadings } from '@/lib/markdown/headings';
+import { AiSummary } from './ai-summary';
+import { SeriesList } from './series-list';
+import { WithToc } from './with-toc';
 
-export async function generateStaticParams() {
-  const { items } = await getProjects();
-  return items.map((project) => ({ slug: project.slug }));
-}
-
-export async function generateMetadata(props: PageProps<'/projects/[slug]'>): Promise<Metadata> {
-  const { slug } = await props.params;
-  const project = await getProject(slug);
-  if (!project) return {};
-  return {
-    title: project.title,
-    description: project.summary,
-    alternates: { canonical: `/projects/${project.slug}` },
-    openGraph: { type: 'article', title: project.title, description: project.summary },
-  };
-}
-
-async function ProjectDetails({ params }: Pick<PageProps<'/projects/[slug]'>, 'params'>) {
-  const { slug } = await params;
-  const project = await getProject(slug);
-  if (!project) {
-    const renamed = await getRedirect('project', slug);
-    if (renamed) permanentRedirect(`/projects/${renamed}`);
-    notFound();
-  }
-
+/** A project as readers see it. Used by the project page and by private previews. */
+export function ProjectArticle({
+  project,
+  preview = false,
+}: {
+  project: ProjectDetail;
+  preview?: boolean;
+}) {
   const dates = formatDateRange(project.startedAt, project.endedAt);
   const facts = [
     { label: 'Company', value: project.company },
@@ -50,6 +28,7 @@ async function ProjectDetails({ params }: Pick<PageProps<'/projects/[slug]'>, 'p
 
   const header = (
     <header className="pt-10 pb-8">
+      {project.coverImage && <CoverImage cover={project.coverImage} priority className="mb-8" />}
       <div className="flex flex-wrap items-center gap-3">
         <ProjectTypeBadge type={project.type} />
       </div>
@@ -70,7 +49,7 @@ async function ProjectDetails({ params }: Pick<PageProps<'/projects/[slug]'>, 'p
       <div className="mt-8">
         <KeyResults highlights={project.highlights} />
       </div>
-      {project.hasAiSummary && <AiSummary entity="projects" slug={project.slug} />}
+      {project.hasAiSummary && !preview && <AiSummary entity="projects" slug={project.slug} />}
       <div className="mt-6">
         <CategoryList categories={project.categories} />
       </div>
@@ -94,18 +73,5 @@ async function ProjectDetails({ params }: Pick<PageProps<'/projects/[slug]'>, 'p
         {project.series.length > 0 && <SeriesList posts={project.series} />}
       </WithToc>
     </article>
-  );
-}
-
-export default function ProjectPage(props: PageProps<'/projects/[slug]'>) {
-  return (
-    <Container className="xl:max-w-6xl">
-      <Link href="/projects" className="mt-8 inline-block text-sm text-muted hover:text-accent">
-        ← All projects
-      </Link>
-      <Suspense fallback={<p className="py-14 text-muted">Loading project…</p>}>
-        <ProjectDetails params={props.params} />
-      </Suspense>
-    </Container>
   );
 }

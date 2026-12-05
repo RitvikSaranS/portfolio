@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ProjectSummary } from '@portfolio/shared';
 import { formatDateRange } from '@/lib/format';
 import { CategoryList } from './category-list';
+import { CoverImage } from './cover-image';
 import { ProjectTypeBadge } from './project-type-badge';
 
 export function ProjectCard({ project }: { project: ProjectSummary }) {
@@ -9,6 +10,9 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
 
   return (
     <article className="group relative flex flex-col gap-3 rounded-xl border border-border p-5 transition-colors hover:border-accent">
+      {project.coverImage && (
+        <CoverImage cover={project.coverImage} className="aspect-[1200/630]" />
+      )}
       <div className="flex items-start justify-between gap-3">
         <h3 className="font-semibold group-hover:text-accent">
           <Link href={`/projects/${project.slug}`} className="after:absolute after:inset-0">

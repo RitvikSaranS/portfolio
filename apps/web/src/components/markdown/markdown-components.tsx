@@ -5,6 +5,10 @@ function isExternal(href: string | undefined): boolean {
   return Boolean(href && /^https?:\/\//.test(href) && !href.startsWith(siteConfig.url));
 }
 
+/** Typography for rendered Markdown, shared by the public pages and the editor preview. */
+export const PROSE_CLASS =
+  'prose prose-zinc max-w-none dark:prose-invert prose-headings:scroll-mt-20 prose-headings:tracking-tight prose-a:text-accent';
+
 /** Element overrides shared by the public renderer and the editor preview. */
 export const baseComponents: Components = {
   a({ node, href, children, ...props }) {
