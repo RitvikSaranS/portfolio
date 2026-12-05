@@ -593,6 +593,7 @@ All routes are under `/api`. Bodies are JSON, validated by schemas in `packages/
 | Method | Route                                                   | Notes                                                                                                                              |
 | ------ | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/projects`                                             | `type`, `tech` (category slugs, comma-separated, match **all**), `q` (title search, case-insensitive), `featured`, `page`, `limit` |
+| GET    | `/projects/counts`                                      | Live projects per type, for the All / Professional / Personal tabs                                                                 |
 | GET    | `/projects/:slug`                                       | Adds `categories`, `highlights`, `coverImage`, `hasAiSummary`, and `series` (live posts in part order)                             |
 | GET    | `/posts`                                                | `tech`, `q`, `project` (slug), `page`, `limit`                                                                                     |
 | GET    | `/posts/:slug`                                          | Adds `project`, `coverImage`, `hasAiSummary`, and `series: { part, total, previous, next }`                                        |
@@ -621,17 +622,18 @@ All routes are under `/api`. Bodies are JSON, validated by schemas in `packages/
 
 ### 10.3 Admin (valid session required; all states visible)
 
-| Method                | Route                                                                                            |
-| --------------------- | ------------------------------------------------------------------------------------------------ |
-| GET / POST            | `/admin/projects` (`state=draft\|scheduled\|live`), `/admin/posts`                               |
-| GET / PATCH / DELETE  | `/admin/projects/:id`, `/admin/posts/:id` (deleting a project returns the posts deleted with it) |
-| POST                  | `/admin/{projects,posts}/:id/test-email`                                                         |
-| POST                  | `/admin/{projects,posts}/:id/preview-link` → `{ url }`; `…/preview-link/revoke`                  |
-| POST / PATCH / DELETE | `/admin/categories[/:id]`; POST `/admin/categories/:id/merge` `{ intoId }`                       |
-| POST                  | `/admin/media/uploads` → presigned POST; `/admin/media/:id/complete`                             |
-| GET / PATCH / DELETE  | `/admin/media[/:id]` (PATCH edits alt text)                                                      |
-| GET / DELETE          | `/admin/subscribers[/:id]`; GET `/admin/subscribers/export` (CSV)                                |
-| GET                   | `/admin/emails?status&page`, `/admin/audit-log?page`                                             |
+| Method                | Route                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------- |
+| GET / POST            | `/admin/projects` (`state=draft\|scheduled\|live`), `/admin/posts`                                    |
+| GET / PATCH / DELETE  | `/admin/projects/:id`, `/admin/posts/:id` (deleting a project returns the posts deleted with it)      |
+| POST                  | `/admin/{projects,posts}/:id/visibility` `{ action: draft \| publish \| schedule, publishAt? }` (6.2) |
+| POST                  | `/admin/{projects,posts}/:id/test-email`                                                              |
+| POST                  | `/admin/{projects,posts}/:id/preview-link` → `{ url }`; `…/preview-link/revoke`                       |
+| POST / PATCH / DELETE | `/admin/categories[/:id]`; POST `/admin/categories/:id/merge` `{ intoId }`                            |
+| POST                  | `/admin/media/uploads` → presigned POST; `/admin/media/:id/complete`                                  |
+| GET / PATCH / DELETE  | `/admin/media[/:id]` (PATCH edits alt text)                                                           |
+| GET / DELETE          | `/admin/subscribers[/:id]`; GET `/admin/subscribers/export` (CSV)                                     |
+| GET                   | `/admin/emails?status&page`, `/admin/audit-log?page`                                                  |
 
 Admin endpoints live in **separate controllers** from public ones, so draft or scheduled content can't leak through a forgotten `if`.
 

@@ -2,7 +2,7 @@
 
 > **Status:** describes the system **as it is today**. Keep it in sync with the code: when a spec in [`specs/`](specs/) is implemented, update this file in the same change.
 >
-> Last updated: 2026-12-05 (before [Spec 001](specs/001-admin-cms.md)).
+> Last updated: 2026-12-05 ([Spec 001](specs/001-admin-cms.md) phase 1: categories, publishing states, series).
 
 ## 1. Overview
 
@@ -41,7 +41,7 @@ portfolio/
 ├─ docker-compose.yml      local Postgres
 ├─ CLAUDE.md               conventions for humans and AI agents
 ├─ docs/                   this file + specs
-├─ packages/shared/src/    common.ts · project.ts · post.ts · profile.ts
+├─ packages/shared/src/    common · publishing · category · project · post · profile · redirect · ai-summary
 ├─ apps/api/
 │  ├─ prisma/              schema.prisma · migrations/ · seed.ts
 │  ├─ prisma7.config.ts    Prisma CLI config (schema path, DATABASE_URL)
@@ -49,10 +49,10 @@ portfolio/
 │  ├─ src/app.setup.ts     HTTP setup shared by server and e2e tests
 │  ├─ src/app.module.ts    root module
 │  ├─ src/config/          env validation
-│  ├─ src/common/          guard, decorator, error filter, utils
+│  ├─ src/common/          guard, decorator, error filter, utils, publishing/ (the "live" query)
 │  ├─ src/prisma/          PrismaService (global)
 │  ├─ src/health/          GET /api/health
-│  ├─ src/{projects,posts,profile}/   feature modules
+│  ├─ src/{categories,projects,posts,redirects,profile}/   feature modules
 │  └─ test/                e2e tests
 └─ apps/web/src/
    ├─ app/                 routes (folder = URL, page.tsx = page)
@@ -94,37 +94,52 @@ A visitor opens `/projects/multi-tenant-onboarding-saas`:
 | Validation | `StandardSchemaValidationPipe` (global) + `@Body({ schema })` | 400 with one message per field                               |
 | DB errors  | `common/filters/prisma-exception.filter.ts`                   | P2002 → 409, P2025 → 404, others → generic 500               |
 | Admin auth | `@AdminOnly()` → `ApiKeyGuard`                                | `x-api-key` header vs `ADMIN_API_KEY`, constant-time compare |
+| Visibility | `common/publishing/visibility.ts`                             | `liveWhere(now)`: the only definition of "public"            |
 | Health     | `GET /api/health`                                             | Runs `SELECT 1`                                              |
 | CORS       | `CORS_ORIGINS` env                                            | Defaults to `http://localhost:3001`                          |
 
 ### 4.3 Endpoints
 
-| Method                | Route                   | Auth     | Notes                             |
-| --------------------- | ----------------------- | -------- | --------------------------------- |
-| GET                   | `/api/health`           |          |                                   |
-| GET / PUT             | `/api/profile`          | PUT: key | Profile + experiences             |
-| GET                   | `/api/projects`         |          | `?featured&page&limit`            |
-| GET                   | `/api/projects/:slug`   |          |                                   |
-| POST / PATCH / DELETE | `/api/projects[/:slug]` | key      |                                   |
-| GET                   | `/api/posts`            |          | Published only, `?tag&page&limit` |
-| GET                   | `/api/posts/:slug`      |          | Published only                    |
-| POST / PATCH / DELETE | `/api/posts[/:slug]`    | key      |                                   |
+Public controllers are read-only and return **live** items only. Admin controllers are separate classes under `/api/admin`, so drafts can't leak through a forgotten condition.
+
+| Method                      | Route                                             | Auth | Notes                                                           |
+| --------------------------- | ------------------------------------------------- | ---- | --------------------------------------------------------------- |
+| GET                         | `/api/health`                                     |      |                                                                 |
+| GET / PUT                   | `/api/profile`                                    | PUT  | Profile + experiences                                           |
+| GET                         | `/api/projects`                                   |      | `?type&tech&q&featured&page&limit` (`tech`: slugs, match all)   |
+| GET                         | `/api/projects/counts`                            |      | Live projects per type                                          |
+| GET                         | `/api/projects/:slug`                             |      | Adds key results, `hasAiSummary`, the live series in part order |
+| GET                         | `/api/posts`                                      |      | `?tech&q&project&page&limit`                                    |
+| GET                         | `/api/posts/:slug`                                |      | Adds `hasAiSummary` and `series` (part N of M, previous/next)   |
+| GET                         | `/api/{projects,posts}/:slug/ai-summary`          |      | The saved summary, loaded on click                              |
+| GET                         | `/api/categories[/:slug]`                         |      | With live counts; empty categories hidden                       |
+| GET                         | `/api/redirects/:entity/:slug`                    |      | New slug for an old one                                         |
+| GET / POST                  | `/api/admin/{projects,posts}`                     | key  | `?state=draft\|scheduled\|live&q`                               |
+| GET / PATCH / DELETE        | `/api/admin/{projects,posts}/:id`                 | key  | Deleting a project deletes its series posts and lists them      |
+| POST                        | `/api/admin/{projects,posts}/:id/visibility`      | key  | `{ action: draft \| publish \| schedule, publishAt? }`          |
+| GET / POST / PATCH / DELETE | `/api/admin/categories[/:id]`, POST `…/:id/merge` | key  | Deleting a category in use → 409; merge instead                 |
 
 List responses use the `Paginated<T>` envelope: `{ items, page, limit, total, totalPages }`.
 
 ### 4.4 Data model
 
-| Table        | Purpose                   | Notes                                                        |
-| ------------ | ------------------------- | ------------------------------------------------------------ |
-| `Profile`    | Name, bios, links, skills | Single row, `id = 1`                                         |
-| `Experience` | Job history               | Replaced wholesale by the seed                               |
-| `Project`    | Projects                  | `slug` unique; `techStack String[]`; `featured`, `sortOrder` |
-| `Post`       | Blog posts                | `status` DRAFT/PUBLISHED; `tags String[]`; cross-post URLs   |
+| Table          | Purpose                   | Notes                                                                                        |
+| -------------- | ------------------------- | -------------------------------------------------------------------------------------------- |
+| `Profile`      | Name, bios, links, skills | Single row, `id = 1`                                                                         |
+| `Experience`   | Job history               | Replaced wholesale by the seed                                                               |
+| `Category`     | Technologies              | `slug`, `name` unique; `group` (Language, Frontend, …); many-to-many with projects and posts |
+| `Project`      | Projects                  | `type` Professional/Personal (+ `company`); `highlights`; `aiSummary`; publishing fields     |
+| `Post`         | Blog posts                | Optional `projectId` + `seriesOrder` (unique per project; cascade delete); publishing fields |
+| `SlugRedirect` | Old slugs of live items   | Written in the same transaction as the slug change                                           |
+
+Publishing fields (projects and posts): `status` DRAFT/PUBLISHED, `publishedAt` (UTC), `notifySubscribers`, `launchedAt`, `previewVersion`.
 
 Rules:
 
-- A post is public only when `status = PUBLISHED` and `publishedAt <= now()`, which allows scheduled posts.
-- The first publish stamps `publishedAt` automatically; an explicit date always wins.
+- State is derived, never stored: **draft** (`DRAFT`), **scheduled** (`PUBLISHED`, future `publishedAt`), **live** (`PUBLISHED`, past `publishedAt`). `deriveState` and `applyPublishAction` live in `packages/shared` and are unit-tested.
+- Visibility changes only through `/visibility`: publish now (a live item keeps its date), schedule (at least 2 minutes ahead; not for live items), or back to draft (cancel schedule / unpublish). Field edits never change visibility.
+- Partial updates only touch the fields sent: create schemas carry the defaults, update schemas don't (Zod 4 would otherwise fill defaults into missing fields).
+- A professional project needs a company; a part number needs a project. Both are checked on the merged record for updates.
 - Reading time is derived from content (220 wpm, code blocks ignored), not stored.
 
 ## 5. Website (`apps/web`)
@@ -141,7 +156,7 @@ Rules:
 | URL                                         | Rendering                                                                   | Content                                           |
 | ------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------- |
 | `/`                                         | Static (cached)                                                             | Hero, skills, featured projects, latest posts     |
-| `/projects`                                 | Static                                                                      | All projects                                      |
+| `/projects`                                 | Static                                                                      | All live projects                                 |
 | `/projects/[slug]`                          | Prerendered for known slugs; unknown slugs stream in (Partial Prerendering) | Case study                                        |
 | `/blog`, `/blog/[slug]`, `/blog/tags/[tag]` | Same pattern                                                                | Posts; TL;DR box; cross-post links; canonical URL |
 | `/about`                                    | Static                                                                      | Long bio, experience timeline, skills             |
