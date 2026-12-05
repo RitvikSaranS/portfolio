@@ -2,6 +2,11 @@
 
 Monorepo (npm workspaces): `apps/web` (Next.js 16), `apps/api` (NestJS 12, ESM), `packages/shared` (Zod contracts).
 
+## Docs
+
+- `docs/architecture.md` describes the system as it is. Update it in the same change as the code.
+- `docs/specs/NNN-*.md` describe planned changes. Build from an approved spec; if the plan changes mid-build, update the spec first.
+
 ## Rules
 
 - Contracts live in `packages/shared`. Add or change a schema there first; the API validates with it (`@Body({ schema })`) and the web app uses its types. Rebuild with `npm run build -w @portfolio/shared`.

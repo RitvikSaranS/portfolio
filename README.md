@@ -6,6 +6,8 @@ Every piece of content has a **short form** (a card or TL;DR) and a **long form*
 
 ## Architecture
 
+Full details: [docs/architecture.md](docs/architecture.md). Planned work: [docs/specs/](docs/specs/).
+
 ```
 apps/web   Next.js 16 (App Router, Cache Components, Tailwind CSS 4)   → http://localhost:3001
 apps/api   NestJS 12 + Prisma 7 + PostgreSQL                          → http://localhost:4000/api
