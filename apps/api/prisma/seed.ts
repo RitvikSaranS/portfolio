@@ -1,7 +1,7 @@
 /**
- * Fills the database with the site's core content (profile, experience, categories,
- * projects, posts). Safe to re-run: records are upserted by slug (experiences are
- * replaced). Content created later through the admin is left untouched.
+ * Fills the database with the site's core content (categories, projects, posts).
+ * Safe to re-run: records are upserted by slug. Content created later through the
+ * admin is left untouched. Profile and experience live in apps/web/src/content/site.ts.
  * Seeded content is marked as launched, so it is never announced to subscribers.
  */
 import 'dotenv/config';
@@ -12,86 +12,6 @@ import { slugify } from '@portfolio/shared';
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env['DATABASE_URL'] }),
 });
-
-const profile = {
-  name: 'Ritvik Saran S',
-  headline: 'Full Stack Engineer • Backend & Distributed Systems • AI-Driven Development',
-  shortBio:
-    'Full stack engineer with 3+ years building multi-tenant SaaS and distributed systems with React, NestJS, PostgreSQL, Kafka and AWS. I built a SaaS platform solo from database to UI, now live for 10 enterprise clients, and drove spec-driven AI development that cut developer effort by 60%+.',
-  longBio: `## What I do
-
-I'm a full stack engineer at **TeamLease Services** in Bengaluru, where I've grown from intern to Software Engineer (L4) in under three years. Most of my work sits where backend architecture meets product: multi-tenant SaaS, event-driven microservices, and the data plumbing that keeps large systems consistent.
-
-Two pieces of work I'm proudest of:
-
-- **A multi-tenant onboarding platform I built solo,** from database design to UI, now live for 10 enterprise clients.
-- **A legacy .NET monolith rebuilt** as 20 NestJS microservices and 6 React micro-frontends, cut over one module at a time through a sync layer I owned.
-
-## How I work
-
-**Fundamentals first, tools second.** Stacks change; principles like data modelling, isolation, caching and failure handling don't.
-
-I also take AI-assisted engineering seriously. Rather than ad-hoc prompting, I use a *spec-driven* workflow: legacy code → spec → implementation. The spec is the single source of truth. AI agents derive the technical design, database schema, tests and code from it, and I review every step. That cut developer effort by more than 60% on our team, and I presented the approach so others could adopt it.
-
-## Recognition
-
-- Recognized as **Top Talent**, received **Spot Awards** and nominated for the **Fab Award** at TeamLease
-- Promoted **twice in under 3 years**, including a **double promotion** from L2 to L4
-
-## Education
-
-**B.Tech in Biotechnology**, National Institute of Technology (NIT) Warangal, 2018–2022. I came to software from a science background, which is probably why I still like understanding *why* things work, not just *that* they work.
-
-## Outside work
-
-I love puzzles and mental math. I run the Quora space *Mathemagics and Puzzles* (**80k+ followers**), have won Rubik's Cube and mental math competitions, and play chess and cricket. I also write about JavaScript and engineering, here and on Medium and Hashnode.`,
-  location: 'Bengaluru, India',
-  email: 'codebyritvik@gmail.com',
-  githubUrl: 'https://github.com/RitvikSaranS',
-  linkedinUrl: 'https://www.linkedin.com/in/ritvik-saran',
-  skills: [
-    'TypeScript',
-    'JavaScript',
-    'Python',
-    'C#',
-    'SQL',
-    'React',
-    'Module Federation',
-    'NestJS',
-    'Node.js',
-    'FastAPI',
-    '.NET',
-    'PostgreSQL',
-    'SQL Server',
-    'Redis',
-    'Kafka',
-    'Debezium',
-    'AWS',
-    'Docker',
-    'LLMs & AI agents',
-    'MCP',
-    'Spec-driven AI development',
-  ],
-};
-
-const experiences = [
-  {
-    company: 'TeamLease Services Limited',
-    role: 'Software Engineer (L4)',
-    summary:
-      'Intern to L4 in under 3 years: Full Stack Developer Intern (Jan–Aug 2023), Assistant Software Development Engineer L2 (Sep 2023–Mar 2025), Software Engineer L4 (Apr 2025–present), including a double promotion from L2 to L4.',
-    highlights: [
-      'Built a multi-tenant SaaS platform solo with AI agents, turning manual candidate onboarding into an asynchronous, self-service flow, live for 10 enterprise clients with up to 500 associates each',
-      'Architected hybrid tenant isolation (shared schema or dedicated PostgreSQL database), selective field encryption and plug-in modules, enabling zero-engineering client onboarding from one codebase',
-      'Built a React no-code form builder with AI-powered KYC and UAN verification (OCR plus government APIs), verifying 5,000+ documents',
-      'Rebuilt a legacy .NET monolith into 20 NestJS microservices and 6 React micro-frontends as a core engineer, with an incremental, module-by-module cutover through a sync layer I owned',
-      'Drove AI spec-driven development (legacy code → spec → implementation), cutting developer effort by 60%+, and presented the approach to the team',
-      'Scaled bulk processing with parallel Kafka consumers and Redis caching, cutting database queries by 60–70%',
-    ],
-    startDate: new Date('2023-01-01'),
-    endDate: null,
-  },
-];
 
 /** Technologies used below, with the group they are listed under. */
 const categories: { name: string; group: CategoryGroup }[] = [
@@ -297,13 +217,6 @@ An admin UI, an RSS feed, and view counts.`,
 ];
 
 async function main(): Promise<void> {
-  await prisma.profile.upsert({ where: { id: 1 }, create: { id: 1, ...profile }, update: profile });
-
-  // Experiences have no natural key, so the seed replaces the whole list.
-  await prisma.$transaction([
-    prisma.experience.deleteMany(),
-    prisma.experience.createMany({ data: experiences }),
-  ]);
   for (const category of categories) {
     await prisma.category.upsert({
       where: { slug: slugify(category.name) },
@@ -335,7 +248,7 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    `Seeded profile, ${experiences.length} experiences, ${categories.length} categories, ${projects.length} projects, ${posts.length} posts.`,
+    `Seeded ${categories.length} categories, ${projects.length} projects, ${posts.length} posts.`,
   );
 }
 

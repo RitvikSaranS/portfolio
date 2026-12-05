@@ -1,7 +1,7 @@
 {
   "name": "api",
   "version": "0.0.1",
-  "description": "REST API for portfolio content (profile, projects, posts).",
+  "description": "REST API for portfolio content (projects, posts, categories).",
   "author": "",
   "private": true,
   "license": "UNLICENSED",

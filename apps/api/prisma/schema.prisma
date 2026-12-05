@@ -7,37 +7,6 @@ datasource db {
   provider = "postgresql"
 }
 
-/// Single row describing the site owner.
-model Profile {
-  id          Int      @id @default(1)
-  name        String
-  headline    String
-  shortBio    String
-  longBio     String   @default("")
-  location    String?
-  email       String?
-  resumeUrl   String?
-  githubUrl   String?
-  linkedinUrl String?
-  twitterUrl  String?
-  skills      String[]
-  updatedAt   DateTime @updatedAt
-}
-
-model Experience {
-  id         Int       @id @default(autoincrement())
-  company    String
-  role       String
-  summary    String
-  highlights String[]
-  startDate  DateTime
-  endDate    DateTime?
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-
-  @@index([startDate])
-}
-
 /// Stored state. "Scheduled" and "live" are derived from status + publishedAt.
 enum ContentStatus {
   DRAFT

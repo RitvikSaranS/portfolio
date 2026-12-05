@@ -37,6 +37,12 @@ describe('API basics (e2e)', () => {
 
   it.each(['/api/admin/projects', '/api/admin/posts', '/api/admin/categories'])(
     'GET %s requires admin credentials',
-    (url) => request(app.getHttpServer()).get(url).expect(401),
+    async (url) => {
+      await request(app.getHttpServer()).get(url).expect(401);
+    },
   );
+
+  it('AC31: the profile endpoint no longer exists', async () => {
+    await request(app.getHttpServer()).get('/api/profile').expect(404);
+  });
 });
