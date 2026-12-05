@@ -43,7 +43,7 @@ cp apps/web/.env.example apps/web/.env.local
 
 npm run db:up                    # Postgres in Docker on host port 54320
 npm run db:migrate -w api        # apply the schema
-npm run db:seed -w api           # starter content (placeholders: replace with yours)
+npm run db:seed -w api           # categories, projects and a first post
 
 npm run dev                      # shared (watch) + API + web together
 ```
@@ -52,40 +52,18 @@ Open http://localhost:3001.
 
 ## Writing content
 
-Reads are public. Writes need the `x-api-key` header (the `ADMIN_API_KEY` from `apps/api/.env`).
+**Static pages** (Home, About, Contact): edit [`apps/web/src/content/site.ts`](apps/web/src/content/site.ts) and commit. Set `CONTACT_EMAIL` in `apps/web/.env.local` to the address visitors should write to.
+
+**Projects, posts and categories:** the admin API under `/api/admin` (needs the `x-api-key` header with `ADMIN_API_KEY` from `apps/api/.env` until sign-in arrives). Content starts as a draft; publish it with the visibility endpoint:
 
 ```bash
-# Publish a post (publishedAt is stamped automatically on first publish)
-curl -X POST http://localhost:4000/api/posts \
-  -H "x-api-key: $ADMIN_API_KEY" -H "content-type: application/json" \
-  -d '{
-    "slug": "my-first-post",
-    "title": "My First Post",
-    "excerpt": "The one-paragraph TL;DR.",
-    "content": "## Markdown body\n\nThe full article.",
-    "tags": ["career"],
-    "status": "PUBLISHED",
-    "mediumUrl": "https://medium.com/@you/my-first-post"
-  }'
+curl -X POST http://localhost:4000/api/admin/posts   -H "x-api-key: $ADMIN_API_KEY" -H "content-type: application/json"   -d '{ "slug": "my-first-post", "title": "My First Post",
+        "excerpt": "The one-paragraph TL;DR.", "content": "## Markdown body" }'
+
+curl -X POST http://localhost:4000/api/admin/posts/1/visibility   -H "x-api-key: $ADMIN_API_KEY" -H "content-type: application/json"   -d '{ "action": "publish" }'     # or { "action": "schedule", "publishAt": "2026-12-08T03:30:00Z" }
 ```
 
-| Method | Route                 | Auth | Notes                                |
-| ------ | --------------------- | ---- | ------------------------------------ |
-| GET    | `/api/health`         |      | Database connectivity                |
-| GET    | `/api/profile`        |      | Profile + experience timeline        |
-| PUT    | `/api/profile`        | key  |                                      |
-| GET    | `/api/projects`       |      | `?featured=true&page=1&limit=10`     |
-| GET    | `/api/projects/:slug` |      |                                      |
-| POST   | `/api/projects`       | key  |                                      |
-| PATCH  | `/api/projects/:slug` | key  |                                      |
-| DELETE | `/api/projects/:slug` | key  |                                      |
-| GET    | `/api/posts`          |      | Published only. `?tag=nextjs&page=1` |
-| GET    | `/api/posts/:slug`    |      | Published only                       |
-| POST   | `/api/posts`          | key  | `status: DRAFT \| PUBLISHED`         |
-| PATCH  | `/api/posts/:slug`    | key  |                                      |
-| DELETE | `/api/posts/:slug`    | key  |                                      |
-
-Request bodies are validated against the schemas in [`packages/shared/src`](packages/shared/src). Invalid input returns `400` with one message per field.
+Every endpoint is listed in [docs/architecture.md](docs/architecture.md#43-endpoints). Request bodies are validated against the schemas in [`packages/shared/src`](packages/shared/src); invalid input returns `400` with one message per field.
 
 **Cross-posting to Medium/Hashnode:** set `mediumUrl` / `hashnodeUrl` to show "Also published on" links. If the original lives elsewhere, set `canonicalUrl` so search engines credit the right copy.
 
@@ -116,7 +94,4 @@ Request bodies are validated against the schemas in [`packages/shared/src`](pack
 
 ## Roadmap ideas
 
-- Admin UI (login + Markdown editor) instead of curl
-- On-demand revalidation (`revalidateTag`) when content changes
-- RSS feed, OG images, view counts
-- CRUD endpoints for experience entries
+- In progress: [Spec 001](docs/specs/001-admin-cms.md) (admin CMS, sign-in, scheduling, newsletter, media)

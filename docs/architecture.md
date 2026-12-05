@@ -2,7 +2,7 @@
 
 > **Status:** describes the system **as it is today**. Keep it in sync with the code: when a spec in [`specs/`](specs/) is implemented, update this file in the same change.
 >
-> Last updated: 2026-12-05 ([Spec 001](specs/001-admin-cms.md) phase 1: categories, publishing states, series).
+> Last updated: 2026-12-05 ([Spec 001](specs/001-admin-cms.md) phases 1–2: categories, publishing states, series, static pages).
 
 ## 1. Overview
 
@@ -41,7 +41,7 @@ portfolio/
 ├─ docker-compose.yml      local Postgres
 ├─ CLAUDE.md               conventions for humans and AI agents
 ├─ docs/                   this file + specs
-├─ packages/shared/src/    common · publishing · category · project · post · profile · redirect · ai-summary
+├─ packages/shared/src/    common · publishing · category · project · post · redirect · ai-summary
 ├─ apps/api/
 │  ├─ prisma/              schema.prisma · migrations/ · seed.ts
 │  ├─ prisma7.config.ts    Prisma CLI config (schema path, DATABASE_URL)
@@ -52,7 +52,7 @@ portfolio/
 │  ├─ src/common/          guard, decorator, error filter, utils, publishing/ (the "live" query)
 │  ├─ src/prisma/          PrismaService (global)
 │  ├─ src/health/          GET /api/health
-│  ├─ src/{categories,projects,posts,redirects,profile}/   feature modules
+│  ├─ src/{categories,projects,posts,redirects}/   feature modules
 │  └─ test/                e2e tests
 └─ apps/web/src/
    ├─ app/                 routes (folder = URL, page.tsx = page)
@@ -105,7 +105,6 @@ Public controllers are read-only and return **live** items only. Admin controlle
 | Method                      | Route                                             | Auth | Notes                                                           |
 | --------------------------- | ------------------------------------------------- | ---- | --------------------------------------------------------------- |
 | GET                         | `/api/health`                                     |      |                                                                 |
-| GET / PUT                   | `/api/profile`                                    | PUT  | Profile + experiences                                           |
 | GET                         | `/api/projects`                                   |      | `?type&tech&q&featured&page&limit` (`tech`: slugs, match all)   |
 | GET                         | `/api/projects/counts`                            |      | Live projects per type                                          |
 | GET                         | `/api/projects/:slug`                             |      | Adds key results, `hasAiSummary`, the live series in part order |
@@ -123,14 +122,12 @@ List responses use the `Paginated<T>` envelope: `{ items, page, limit, total, to
 
 ### 4.4 Data model
 
-| Table          | Purpose                   | Notes                                                                                        |
-| -------------- | ------------------------- | -------------------------------------------------------------------------------------------- |
-| `Profile`      | Name, bios, links, skills | Single row, `id = 1`                                                                         |
-| `Experience`   | Job history               | Replaced wholesale by the seed                                                               |
-| `Category`     | Technologies              | `slug`, `name` unique; `group` (Language, Frontend, …); many-to-many with projects and posts |
-| `Project`      | Projects                  | `type` Professional/Personal (+ `company`); `highlights`; `aiSummary`; publishing fields     |
-| `Post`         | Blog posts                | Optional `projectId` + `seriesOrder` (unique per project; cascade delete); publishing fields |
-| `SlugRedirect` | Old slugs of live items   | Written in the same transaction as the slug change                                           |
+| Table          | Purpose                 | Notes                                                                                        |
+| -------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
+| `Category`     | Technologies            | `slug`, `name` unique; `group` (Language, Frontend, …); many-to-many with projects and posts |
+| `Project`      | Projects                | `type` Professional/Personal (+ `company`); `highlights`; `aiSummary`; publishing fields     |
+| `Post`         | Blog posts              | Optional `projectId` + `seriesOrder` (unique per project; cascade delete); publishing fields |
+| `SlugRedirect` | Old slugs of live items | Written in the same transaction as the slug change                                           |
 
 Publishing fields (projects and posts): `status` DRAFT/PUBLISHED, `publishedAt` (UTC), `notifySubscribers`, `launchedAt`, `previewVersion`.
 
@@ -159,7 +156,8 @@ Rules:
 | `/projects`                                 | Static                                                                      | All live projects                                 |
 | `/projects/[slug]`                          | Prerendered for known slugs; unknown slugs stream in (Partial Prerendering) | Case study                                        |
 | `/blog`, `/blog/[slug]`, `/blog/tags/[tag]` | Same pattern                                                                | Posts; TL;DR box; cross-post links; canonical URL |
-| `/about`                                    | Static                                                                      | Long bio, experience timeline, skills             |
+| `/about`                                    | Static (`content/site.ts`)                                                  | Long bio, experience timeline, skills             |
+| `/contact`                                  | Static (`content/site.ts`)                                                  | Email (mail app + Copy), LinkedIn, GitHub         |
 | `/sitemap.xml`                              | Static                                                                      | All public URLs                                   |
 
 Dynamic routes await `params` inside `<Suspense>`. An unknown slug renders the not-found UI with `noindex`, but HTTP status 200 (a side effect of streaming).
@@ -171,8 +169,9 @@ Dynamic routes await `params` inside `<Suspense>`. An unknown slug renders the n
 
 ## 6. Content management (today)
 
-- `apps/api/prisma/seed.ts` holds the core content. It is idempotent: upsert by slug, experiences replaced.
-- Other changes: `curl` with the `x-api-key` header (see README).
+- **Static content** (name, bios, experience, skills, contact, availability banner) lives in `apps/web/src/content/site.ts`. Home, About and Contact never call the API for it. The contact email comes from the `CONTACT_EMAIL` environment variable.
+- `apps/api/prisma/seed.ts` holds the starting categories, projects and post. It is idempotent: upsert by slug.
+- Projects, posts and categories: the admin API with the `x-api-key` header (see README), until the admin UI arrives.
 
 ## 7. Tooling
 
