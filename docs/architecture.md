@@ -2,7 +2,7 @@
 
 > **Status:** describes the system **as it is today**. Keep it in sync with the code: when a spec in [`specs/`](specs/) is implemented, update this file in the same change.
 >
-> Last updated: 2026-12-05 ([Spec 001](specs/001-admin-cms.md) phases 1–4: categories, publishing states, series, static pages, public site, reading experience, authentication).
+> Last updated: 2026-12-05 ([Spec 001](specs/001-admin-cms.md) phases 1–5: categories, publishing states, series, static pages, public site, reading experience, authentication, admin UI, media, scheduling, preview links).
 
 ## 1. Overview
 
@@ -22,13 +22,14 @@ A personal portfolio and blog. Three parts live in one repository (npm workspace
                     ┌──────────────▼────────────────┐
                     │  PostgreSQL 17 (Docker)        │  data · host port 54320
                     └───────────────────────────────┘
+     S3 (private bucket): images and the resume. Locally: RustFS on port 59000.
 
      packages/shared: Zod schemas + TypeScript types, imported by both apps
 ```
 
 Principles:
 
-- **The browser never calls the API.** The Next.js server fetches data, renders HTML and sends finished pages. Good for first-load speed and for search engines and link previews.
+- **Pages are rendered on the server.** The Next.js server fetches data, renders HTML and sends finished pages. Good for first-load speed and for search engines and link previews. The browser only calls the API through the site's own origin (sign-in, AI summary, `/media`, `/resume`), and uploads files straight to S3 with presigned forms.
 - **Only the API touches the database.**
 - **One contract.** `packages/shared` defines every request and response shape. The API validates input with it; the web app uses its types. A change on one side shows up as a type error on the other.
 - **Short form + long form.** Every project has a `summary` and a Markdown case study (`content`); every post has an `excerpt` (TL;DR) and Markdown `content`.
@@ -38,10 +39,10 @@ Principles:
 ```
 portfolio/
 ├─ package.json            workspace root, scripts that run all apps
-├─ docker-compose.yml      local Postgres
+├─ docker-compose.yml      local Postgres, S3 (RustFS) and email catcher (Mailpit)
 ├─ CLAUDE.md               conventions for humans and AI agents
 ├─ docs/                   this file + specs
-├─ packages/shared/src/    common · publishing · category · project · post · redirect · ai-summary
+├─ packages/shared/src/    common · publishing · category · project · post · redirect · ai-summary · auth · media · preview · cache-tags
 ├─ apps/api/
 │  ├─ prisma/              schema.prisma · migrations/ · seed.ts
 │  ├─ prisma7.config.ts    Prisma CLI config (schema path, DATABASE_URL)
@@ -55,19 +56,24 @@ portfolio/
 │  ├─ src/{categories,projects,posts,redirects}/   feature modules
 │  ├─ src/auth/            sign-in (Google, password), sessions, guard
 │  ├─ src/audit/           audit log
+│  ├─ src/media/           S3 storage, uploads, /media and /resume redirects
+│  ├─ src/launch/          launch processor (scheduled items going live) + website cache refresh
+│  ├─ src/preview/         private preview links
 │  ├─ scripts/             create-admin.ts (npm run admin:create)
 │  └─ test/                e2e tests
 └─ apps/web/src/
-   ├─ app/                 routes (folder = URL, page.tsx = page)
-   ├─ components/          reusable UI
-   └─ lib/                 content.ts (data) · api-client.ts · format.ts · site.ts
+   ├─ app/(site)/          public pages (with the site header and footer)
+   ├─ app/admin/           admin: login and (panel)/ pages
+   ├─ app/internal/        /internal/revalidate (called by the API)
+   ├─ components/          reusable UI; admin/ for the admin
+   └─ lib/                 content.ts (data) · api-client.ts · admin/ (API client, Server Actions, uploads)
 ```
 
 ## 3. Request lifecycle
 
 A visitor opens `/projects/multi-tenant-onboarding-saas`:
 
-1. Next.js matches `app/projects/[slug]/page.tsx`.
+1. Next.js matches `app/(site)/projects/[slug]/page.tsx`.
 2. The page calls `getProject(slug)` in `lib/content.ts`.
 3. `getProject` is a `'use cache'` function. A cached result is returned immediately (steps 4–9 skipped).
 4. On a miss, `lib/api-client.ts` sends `GET {API_URL}/projects/:slug`.
@@ -108,21 +114,27 @@ A visitor opens `/projects/multi-tenant-onboarding-saas`:
 
 Public controllers are read-only and return **live** items only. Admin controllers are separate classes under `/api/admin`, so drafts can't leak through a forgotten condition.
 
-| Method                      | Route                                             | Auth    | Notes                                                           |
-| --------------------------- | ------------------------------------------------- | ------- | --------------------------------------------------------------- |
-| GET                         | `/api/health`                                     |         |                                                                 |
-| GET                         | `/api/projects`                                   |         | `?type&tech&q&featured&page&limit` (`tech`: slugs, match all)   |
-| GET                         | `/api/projects/counts`                            |         | Live projects per type                                          |
-| GET                         | `/api/projects/:slug`                             |         | Adds key results, `hasAiSummary`, the live series in part order |
-| GET                         | `/api/posts`                                      |         | `?tech&q&project&page&limit`                                    |
-| GET                         | `/api/posts/:slug`                                |         | Adds `hasAiSummary` and `series` (part N of M, previous/next)   |
-| GET                         | `/api/{projects,posts}/:slug/ai-summary`          |         | The saved summary, loaded on click                              |
-| GET                         | `/api/categories[/:slug]`                         |         | With live counts; empty categories hidden                       |
-| GET                         | `/api/redirects/:entity/:slug`                    |         | New slug for an old one                                         |
-| GET / POST                  | `/api/admin/{projects,posts}`                     | session | `?state=draft\|scheduled\|live&q`                               |
-| GET / PATCH / DELETE        | `/api/admin/{projects,posts}/:id`                 | session | Deleting a project deletes its series posts and lists them      |
-| POST                        | `/api/admin/{projects,posts}/:id/visibility`      | session | `{ action: draft \| publish \| schedule, publishAt? }`          |
-| GET / POST / PATCH / DELETE | `/api/admin/categories[/:id]`, POST `…/:id/merge` | session | Deleting a category in use → 409; merge instead                 |
+| Method                      | Route                                                       | Auth    | Notes                                                                     |
+| --------------------------- | ----------------------------------------------------------- | ------- | ------------------------------------------------------------------------- |
+| GET                         | `/api/health`                                               |         |                                                                           |
+| GET                         | `/api/projects`                                             |         | `?type&tech&q&featured&page&limit` (`tech`: slugs, match all)             |
+| GET                         | `/api/projects/counts`                                      |         | Live projects per type                                                    |
+| GET                         | `/api/projects/:slug`                                       |         | Adds key results, `hasAiSummary`, the live series in part order           |
+| GET                         | `/api/posts`                                                |         | `?tech&q&project&page&limit`                                              |
+| GET                         | `/api/posts/:slug`                                          |         | Adds `hasAiSummary` and `series` (part N of M, previous/next)             |
+| GET                         | `/api/{projects,posts}/:slug/ai-summary`                    |         | The saved summary, loaded on click                                        |
+| GET                         | `/api/categories[/:slug]`                                   |         | With live counts; empty categories hidden                                 |
+| GET                         | `/api/redirects/:entity/:slug`                              |         | New slug for an old one                                                   |
+| GET / POST                  | `/api/admin/{projects,posts}`                               | session | `?state=draft\|scheduled\|live&q`                                         |
+| GET / PATCH / DELETE        | `/api/admin/{projects,posts}/:id`                           | session | Deleting a project deletes its series posts and lists them                |
+| POST                        | `/api/admin/{projects,posts}/:id/visibility`                | session | `{ action: draft \| publish \| schedule, publishAt? }`                    |
+| GET / POST / PATCH / DELETE | `/api/admin/categories[/:id]`, POST `…/:id/merge`           | session | Deleting a category in use → 409; merge instead                           |
+| POST                        | `/api/admin/{projects,posts}/:id/preview-link[/revoke]`     | session | A signed 7-day link / bump `previewVersion` to revoke all                 |
+| GET                         | `/api/preview/:entity/:id?token=`                           |         | The saved draft/scheduled item if the token is valid; `no-store`          |
+| POST                        | `/api/admin/media/uploads`, `/api/admin/media/:id/complete` | session | Presigned S3 POST, then a check that S3 has the file                      |
+| GET / PATCH / DELETE        | `/api/admin/media[/:id]`                                    | session | `?kind=IMAGE\|RESUME`; PATCH edits alt text                               |
+| GET                         | `/api/media/*key`                                           |         | 302 to a 1-hour presigned GET; `Cache-Control: max-age=600`               |
+| GET                         | `/api/resume`, `/api/resume/info`                           |         | 302 to the newest resume (inline, friendly filename) / whether one exists |
 
 | GET | `/api/auth/providers`, `/api/auth/google`, `/api/auth/google/callback` | | Google sign-in (section 4.5) |
 | POST | `/api/auth/login`, `/api/auth/logout`, `/api/auth/logout-all`, `/api/auth/password` | login: none | |
@@ -133,12 +145,16 @@ List responses use the `Paginated<T>` envelope: `{ items, page, limit, total, to
 
 ### 4.4 Data model
 
-| Table          | Purpose                 | Notes                                                                                        |
-| -------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
-| `Category`     | Technologies            | `slug`, `name` unique; `group` (Language, Frontend, …); many-to-many with projects and posts |
-| `Project`      | Projects                | `type` Professional/Personal (+ `company`); `highlights`; `aiSummary`; publishing fields     |
-| `Post`         | Blog posts              | Optional `projectId` + `seriesOrder` (unique per project; cascade delete); publishing fields |
-| `SlugRedirect` | Old slugs of live items | Written in the same transaction as the slug change                                           |
+| Table                         | Purpose                 | Notes                                                                                        |
+| ----------------------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
+| `Category`                    | Technologies            | `slug`, `name` unique; `group` (Language, Frontend, …); many-to-many with projects and posts |
+| `Project`                     | Projects                | `type` Professional/Personal (+ `company`); `highlights`; `aiSummary`; publishing fields     |
+| `Post`                        | Blog posts              | Optional `projectId` + `seriesOrder` (unique per project; cascade delete); publishing fields |
+| `SlugRedirect`                | Old slugs of live items | Written in the same transaction as the slug change                                           |
+| `Media`                       | Files in S3             | `kind` IMAGE/RESUME, server-generated `key`, `status` PENDING→READY, size, dimensions, alt   |
+| `User`, `Session`, `AuditLog` | Sign-in                 | See 4.5                                                                                      |
+
+Projects and posts have an optional `coverImageId` (deleting the image clears it).
 
 Publishing fields (projects and posts): `status` DRAFT/PUBLISHED, `publishedAt` (UTC), `notifySubscribers`, `launchedAt`, `previewVersion`.
 
@@ -158,32 +174,52 @@ Rules:
 - **Sessions:** 32 random bytes in an `HttpOnly`, `SameSite=Lax` cookie (`__Host-session` + `Secure` on HTTPS); only the SHA-256 is stored. Idle timeout 7 days (sliding, written at most once a minute), absolute 30 days. A new token at every sign-in; sign out, sign out everywhere, revoke one session; a password change ends the other sessions.
 - **One origin:** the website rewrites `/api/auth/*` to the API, so the cookie is first-party. Express `trust proxy` (`TRUST_PROXY`) lets rate limits and the audit log see the real client IP.
 
+### 4.6 Media (S3)
+
+- The bucket is private. **Uploads** never pass through the API: the admin's browser asks for a presigned POST (5 minutes; its policy pins the key, content type and size), sends the file to S3, then calls `complete`, which checks the object with `HEAD`. Images are resized to 2000 px and converted to WebP in the browser first. SVG is never accepted.
+- **Downloads** use stable paths (`/media/images/2026/12/<uuid>.webp`) stored in content. The API redirects each request to a fresh presigned URL, so cached pages and emails never break.
+- Abandoned uploads (PENDING for a day) are removed daily at 03:00.
+- In development the API creates the local bucket and its CORS rule on startup.
+
+### 4.7 Going live and cache refresh
+
+- `LaunchService` runs every minute (`@nestjs/schedule`, off when `JOBS_ENABLED=false`) and right after "Publish now". For each item that is live but has no `launchedAt`, it claims it with a conditional update (so two runs never launch it twice), records `LAUNCHED`, calls its listeners (the newsletter, Phase 6) and then asks the website to refresh: `POST {WEB_INTERNAL_URL}/internal/revalidate` with `x-revalidate-secret`.
+- `launchedAt` is set once and never cleared: unpublishing and republishing never announces again.
+
+### 4.8 Preview links
+
+`/preview/{post|project}/<id>?token=<expiry>.<hmac>`: an HMAC-SHA256 (`PREVIEW_TOKEN_SECRET`) of the entity, id, `previewVersion` and expiry (7 days). Nothing is stored; "Revoke links" bumps `previewVersion`.
+
 ## 5. Website (`apps/web`)
 
 ### 5.1 Data and caching
 
-- All reads go through `lib/content.ts`. Each function is `'use cache'` + `cacheLife('minutes')` + `cacheTag(...)`.
+- All public reads go through `lib/content.ts`. Each function is `'use cache'` + `cacheLife('minutes')` + `cacheTag(...)` with the tags in `packages/shared/src/cache-tags.ts`.
 - `next build` prerenders every page from API data, so **the API must be running during a build**.
-- Visitors receive the saved HTML. When it is a few minutes old, the next request still gets it instantly and triggers a background refresh (stale-while-revalidate). Nobody waits for a rebuild.
-- An open page does not update itself. New content appears on the next load (today: within minutes).
+- Visitors receive the saved HTML, so traffic barely reaches the API. When it is a few minutes old, the next request still gets it instantly and triggers a background refresh (stale-while-revalidate).
+- **On-demand refresh:** saving in the admin calls `updateTag` in the Server Action (the change is visible on the next load); a scheduled item going live makes the API call `/internal/revalidate`, which calls `revalidateTag(tag, { expire: 0 })`. `cacheLife('minutes')` is the safety net if that call fails.
 
 ### 5.2 Routes
 
-| URL                                           | Rendering                                                  | Content                                                                   |
-| --------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `/`                                           | Static (cached)                                            | Availability banner, hero, skills, featured projects, latest posts        |
-| `/projects`                                   | Static shell; results stream in (they read `searchParams`) | All / Professional / Personal tabs, technology filter, search as you type |
-| `/projects/[slug]`                            | Prerendered for known slugs; unknown slugs stream in       | Key results, AI summary, case study with table of contents, series        |
-| `/blog`                                       | Like `/projects`                                           | Technology filter and search                                              |
-| `/blog/[slug]`                                | Like `/projects/[slug]`                                    | TL;DR, AI summary, table of contents, reading progress, series navigation |
-| `/tech/[slug]`                                | Prerendered per category                                   | Projects and posts using one technology                                   |
-| `/about`, `/contact`                          | Static (`content/site.ts`)                                 | Bio, experience, skills / email (mail app + Copy), LinkedIn, GitHub       |
-| `/rss.xml`, `/sitemap.xml`                    | Static (cached)                                            | 20 latest posts / every public URL                                        |
-| `opengraph-image` (root, project, post, tech) | Generated on request                                       | 1200×630 link-preview images (`lib/og.tsx`)                               |
+| URL                                           | Rendering                                                  | Content                                                                      |
+| --------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `/`                                           | Static (cached)                                            | Availability banner, hero, skills, featured projects, latest posts           |
+| `/projects`                                   | Static shell; results stream in (they read `searchParams`) | All / Professional / Personal tabs, technology filter, search as you type    |
+| `/projects/[slug]`                            | Prerendered for known slugs; unknown slugs stream in       | Key results, AI summary, case study with table of contents, series           |
+| `/blog`                                       | Like `/projects`                                           | Technology filter and search                                                 |
+| `/blog/[slug]`                                | Like `/projects/[slug]`                                    | TL;DR, AI summary, table of contents, reading progress, series navigation    |
+| `/tech/[slug]`                                | Prerendered per category                                   | Projects and posts using one technology                                      |
+| `/about`, `/contact`                          | Static (`content/site.ts`)                                 | Bio, experience, skills / email (mail app + Copy), LinkedIn, GitHub          |
+| `/rss.xml`, `/sitemap.xml`                    | Static (cached)                                            | 20 latest posts / every public URL                                           |
+| `opengraph-image` (root, project, post, tech) | Generated on request                                       | 1200×630 link-preview images (`lib/og.tsx`); the cover image instead, if set |
+| `/preview/[entity]/[id]?token=`               | Dynamic, `noindex`, never cached                           | A draft or scheduled item with a "not published yet" banner                  |
+| `/media/*`, `/resume`                         | Rewritten to the API                                       | Redirects to short-lived S3 URLs                                             |
+| `/admin/login`                                | Static shell                                               | Google button (if configured) and password form                              |
+| `/admin/*`                                    | Dynamic (reads the session cookie)                         | Dashboard, projects, posts, technologies, media, resume, security            |
 
 - Filters live in the URL (`?type=professional&tech=kafka,nestjs&q=saas`), so a filtered view can be shared. Selecting several technologies narrows the results (AND).
 - `/blog/tags/:tag` redirects (308) to `/tech/:tag` (`next.config.ts`). A renamed project or post redirects from its old slug (`permanentRedirect` after `/api/redirects`).
-- The browser's only direct API call is the AI summary: `next.config.ts` rewrites `/api/{projects,posts}/:slug/ai-summary` to the API, so the browser stays on the site's origin.
+- `next.config.ts` rewrites `/api/auth/*`, `/api/{projects,posts}/:slug/ai-summary`, `/media/*` and `/resume` to the API, so the browser stays on the site's origin. In production Caddy routes `/api/*` straight to the API.
 
 Dynamic routes await `params` and `searchParams` inside `<Suspense>`. An unknown slug renders the not-found UI with `noindex`, but HTTP status 200 (a side effect of streaming).
 
@@ -194,11 +230,17 @@ Dynamic routes await `params` and `searchParams` inside `<Suspense>`. An unknown
 - **Table of contents** from H2/H3 (`lib/markdown/headings.ts`, same ids as `rehype-slug`) when there are at least 3: a sticky sidebar from 1280 px, a collapsible box below. Posts also get a reading progress bar.
 - **AI summary** (`components/reading/ai-summary.tsx`): fetched on click, at least 700 ms of "thinking" (pulsing sparkle and shimmering skeleton), then a word-by-word reveal. With reduced motion the text appears at once.
 
-## 6. Content management (today)
+### 5.4 Admin
+
+- Pages under `app/admin/(panel)/` read the session in a `<Suspense>` boundary and call the API through `lib/admin/api.ts`, which forwards the browser's cookie (plus its user agent and IP for the audit log). A 401 redirects to `/admin/login`.
+- Every change goes through a Server Action in `lib/admin/actions.ts`, which calls the API and then `updateTag` for the content tags. Errors from the API come back as `{ ok: false, error }` and are shown in the form.
+- **Editor** (`components/admin/content-editor.tsx`, shared by projects and posts): Markdown with a toolbar and live preview (same pipeline as the site, without Shiki), images by paste, drop or button, slug filled from the title, technologies, cover picker, series fields, AI summary counter, autosave to `localStorage` with "Restore", and a publishing panel (publish now, schedule in the browser's time zone, unpublish, preview links, delete). Posts also have **Copy for Medium / Hashnode** (absolute links plus an "Originally published at" footer). Editors render only in the browser (`ClientOnly`) because they depend on the time zone and local storage.
+
+## 6. Content management
 
 - **Static content** (name, bios, experience, skills, contact, availability banner) lives in `apps/web/src/content/site.ts`. Home, About and Contact never call the API for it. The contact email comes from the `CONTACT_EMAIL` environment variable.
 - `apps/api/prisma/seed.ts` holds the starting categories, projects and post. It is idempotent: upsert by slug.
-- Projects, posts and categories: the admin API with a session cookie, until the admin UI arrives.
+- Projects, posts, technologies, images and the resume: the admin at `/admin`.
 
 ## 7. Tooling
 
@@ -212,8 +254,7 @@ Dynamic routes await `params` and `searchParams` inside `<Suspense>`. An unknown
 
 ## 8. Known limitations
 
-| Limitation                                | Planned fix                               |
-| ----------------------------------------- | ----------------------------------------- |
-| New content takes minutes to appear       | Spec 001: on-demand cache refresh on save |
-| Build needs a running API                 | Deployment concern, out of scope          |
-| Unknown slugs return 200 (with `noindex`) | Accepted trade-off of streaming           |
+| Limitation                                | Planned fix                      |
+| ----------------------------------------- | -------------------------------- |
+| Build needs a running API                 | Deployment concern, out of scope |
+| Unknown slugs return 200 (with `noindex`) | Accepted trade-off of streaming  |
