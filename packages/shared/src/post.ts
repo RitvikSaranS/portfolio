@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AI_SUMMARY_MAX_LENGTH } from './ai-summary.js';
 import type { CategoryRef } from './category.js';
+import type { CoverImage } from './media.js';
 import {
   optionalTextSchema,
   optionalUrlSchema,
@@ -20,6 +21,7 @@ export const postFieldsSchema = z.object({
   /** Long form: the full article in Markdown. */
   content: z.string().min(1),
   aiSummary: optionalTextSchema(AI_SUMMARY_MAX_LENGTH),
+  coverImageId: z.number().int().positive().nullable().optional(),
   categoryIds: z.array(z.number().int().positive()).max(30),
   /** Series: the project this post belongs to, and its part number. */
   projectId: z.number().int().positive().nullable().optional(),
@@ -70,6 +72,7 @@ export interface PostSummary {
   title: string;
   excerpt: string;
   categories: CategoryRef[];
+  coverImage: CoverImage | null;
   readingMinutes: number;
   publishedAt: string | null;
 }
@@ -110,6 +113,9 @@ export interface AdminPost extends AdminPostSummary {
   excerpt: string;
   content: string;
   aiSummary: string | null;
+  coverImageId: number | null;
+  coverImage: CoverImage | null;
+  previewVersion: number;
   categoryIds: number[];
   projectId: number | null;
   canonicalUrl: string | null;

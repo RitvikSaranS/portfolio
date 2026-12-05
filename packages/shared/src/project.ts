@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AI_SUMMARY_MAX_LENGTH } from './ai-summary.js';
 import type { CategoryRef } from './category.js';
+import type { CoverImage } from './media.js';
 import {
   optionalTextSchema,
   optionalUrlSchema,
@@ -34,6 +35,7 @@ export const projectFieldsSchema = z.object({
   categoryIds: z.array(z.number().int().positive()).max(30),
   repoUrl: optionalUrlSchema,
   liveUrl: optionalUrlSchema,
+  coverImageId: z.number().int().positive().nullable().optional(),
   featured: z.boolean(),
   sortOrder: z.number().int(),
   startedAt: z.coerce.date().nullable().optional(),
@@ -97,6 +99,7 @@ export interface ProjectSummary {
   categories: CategoryRef[];
   repoUrl: string | null;
   liveUrl: string | null;
+  coverImage: CoverImage | null;
   featured: boolean;
   startedAt: string | null;
   endedAt: string | null;
@@ -151,6 +154,9 @@ export interface AdminProject extends AdminProjectSummary {
   categoryIds: number[];
   repoUrl: string | null;
   liveUrl: string | null;
+  coverImageId: number | null;
+  coverImage: CoverImage | null;
+  previewVersion: number;
   featured: boolean;
   sortOrder: number;
   startedAt: string | null;
