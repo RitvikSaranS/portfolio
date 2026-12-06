@@ -1,0 +1,30 @@
+# Caddy gets and renews HTTPS certificates for these hostnames automatically.
+# HTTP is redirected to HTTPS automatically too.
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# REST API (public reads; admin routes need a session)
+	handle /api/* {
+		reverse_proxy api:4000
+	}
+
+	# Images and the resume: the API redirects to short-lived S3 links
+	handle /media/* {
+		rewrite * /api{uri}
+		reverse_proxy api:4000
+	}
+	handle /resume {
+		rewrite * /api{uri}
+		reverse_proxy api:4000
+	}
+
+	# Everything else is the Next.js site
+	handle {
+		reverse_proxy web:3001
+	}
+}

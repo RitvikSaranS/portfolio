@@ -1,0 +1,106 @@
+# Production stack for a single server: Postgres + API + Next.js, with Caddy in front
+# terminating HTTPS (certificates from Let's Encrypt, obtained and renewed automatically).
+# Variables come from deploy/.env (copy env.production.example).
+
+name: portfolio
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: portfolio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: portfolio
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U portfolio']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: api
+    restart: unless-stopped
+    init: true
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgresql://portfolio:${POSTGRES_PASSWORD}@db:5432/portfolio
+      SITE_ORIGIN: https://${DOMAIN}
+      # Caddy and the website reach the API over the private Docker network.
+      TRUST_PROXY: loopback, uniquelocal
+      COOKIE_SECRET: ${COOKIE_SECRET:?set COOKIE_SECRET in deploy/.env}
+      PREVIEW_TOKEN_SECRET: ${PREVIEW_TOKEN_SECRET:?set PREVIEW_TOKEN_SECRET in deploy/.env}
+      NEWSLETTER_TOKEN_SECRET: ${NEWSLETTER_TOKEN_SECRET:?set NEWSLETTER_TOKEN_SECRET in deploy/.env}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:?set INTERNAL_SECRET in deploy/.env}
+      WEB_INTERNAL_URL: http://web:3001
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # S3 and SES use the server's IAM role (no keys in this file).
+      AWS_REGION: ${AWS_REGION:-ap-southeast-2}
+      S3_BUCKET: ${S3_BUCKET:-ritviksarans-media}
+      EMAIL_PROVIDER: ses
+      EMAIL_FROM: Ritvik Saran S <newsletter@${DOMAIN}>
+      EMAIL_REPLY_TO: hello@${DOMAIN}
+    # Bound to localhost only, so the web build (host networking) can reach it.
+    # Not reachable from the internet except through Caddy.
+    ports:
+      - '127.0.0.1:4000:4000'
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+      network: host
+      args:
+        API_URL: http://localhost:4000/api
+        NEXT_PUBLIC_SITE_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
+        S3_PUBLIC_ORIGIN: https://${S3_BUCKET:-ritviksarans-media}.s3.${AWS_REGION:-ap-southeast-2}.amazonaws.com
+        CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+        INTERNAL_SECRET: ${INTERNAL_SECRET}
+    restart: unless-stopped
+    init: true
+    environment:
+      API_URL: http://api:4000/api
+      NEXT_PUBLIC_SITE_URL: https://${DOMAIN}
+      INTERNAL_SECRET: ${INTERNAL_SECRET}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+    depends_on:
+      api:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+      - api
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

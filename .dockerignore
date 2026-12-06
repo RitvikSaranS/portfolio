@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+apps/api/src/generated
+.git
+.vscode
+.idea
+deploy/.env
