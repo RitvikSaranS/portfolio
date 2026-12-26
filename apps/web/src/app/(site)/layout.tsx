@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { ViewBeacon } from '@/components/view-beacon';
@@ -11,7 +12,10 @@ export default function SiteLayout({ children }: LayoutProps<'/'>) {
         {children}
       </main>
       <SiteFooter />
-      <ViewBeacon />
+      {/* It reads the URL, which dynamic routes only know at request time. */}
+      <Suspense fallback={null}>
+        <ViewBeacon />
+      </Suspense>
     </>
   );
 }
