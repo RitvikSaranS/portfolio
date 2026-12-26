@@ -11,3 +11,4 @@ export * from './preview.js';
 export * from './project.js';
 export * from './publishing.js';
 export * from './redirect.js';
+export * from './views.js';
