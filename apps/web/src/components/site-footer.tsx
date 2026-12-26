@@ -18,7 +18,16 @@ export function SiteFooter() {
               RSS
             </a>
           </p>
-          <SocialLinks />
+          <div className="flex items-center gap-4">
+            <SocialLinks />
+            <a
+              href="/admin/login"
+              rel="nofollow"
+              className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-muted hover:border-accent hover:text-accent"
+            >
+              Admin login
+            </a>
+          </div>
         </div>
       </Container>
     </footer>
