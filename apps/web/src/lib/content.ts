@@ -3,6 +3,7 @@ import { cacheLife, cacheTag } from 'next/cache';
 import { cacheTags } from '@portfolio/shared';
 import type {
   CategoryWithCounts,
+  Milestone,
   Paginated,
   PostDetail,
   PostSummary,
@@ -116,6 +117,14 @@ export async function getResumeInfo(): Promise<ResumeInfo> {
   cacheLife('hours');
   cacheTag(tags.resume);
   return (await apiGet<ResumeInfo>('/resume/info')) ?? { available: false, updatedAt: null };
+}
+
+/** Dated milestones for the Journey page, newest first. */
+export async function getMilestones(): Promise<Milestone[]> {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag(tags.milestones);
+  return (await apiGet<Milestone[]>('/milestones')) ?? [];
 }
 
 function emptyPage<T>(): Paginated<T> {

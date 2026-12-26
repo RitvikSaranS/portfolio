@@ -5,6 +5,7 @@ import type {
   AdminProjectSummary,
   ContentState,
   MediaItem,
+  Milestone,
   Paginated,
 } from '@portfolio/shared';
 import { adminFetch } from './api';
@@ -62,4 +63,8 @@ export async function countByState(
 
 export function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
+}
+
+export function getAdminMilestones() {
+  return adminFetch<Milestone[]>('/admin/milestones');
 }

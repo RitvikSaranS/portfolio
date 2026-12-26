@@ -59,7 +59,7 @@ export default async function HomePage() {
         </div>
       </Section>
 
-      <Section title="Now" id="now">
+      <Section title="Now" id="now" action={{ href: '/journey', label: 'Full journey' }}>
         <NowList />
       </Section>
 

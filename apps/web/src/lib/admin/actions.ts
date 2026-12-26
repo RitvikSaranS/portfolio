@@ -10,13 +10,16 @@ import {
   type AdminProject,
   type ChangePasswordInput,
   type CreateCategoryInput,
+  type CreateMilestoneInput,
   type DeletedProject,
   type MediaItem,
+  type Milestone,
   type PresignedUpload,
   type PreviewLink,
   type PublishAction,
   type TestEmailResult,
   type UpdateCategoryInput,
+  type UpdateMilestoneInput,
   type UploadRequest,
 } from '@portfolio/shared';
 import { AdminApiError, SESSION_COOKIES, adminFetch } from './api';
@@ -138,6 +141,32 @@ export async function updateCategory(
 
 export async function deleteCategory(id: number): Promise<ActionResult<unknown>> {
   return run(() => adminFetch(`/admin/categories/${id}`, { method: 'DELETE' }), CONTENT_TAGS);
+}
+
+export async function createMilestone(
+  input: CreateMilestoneInput,
+): Promise<ActionResult<Milestone>> {
+  return run(
+    () => adminFetch<Milestone>('/admin/milestones', { method: 'POST', body: input }),
+    [cacheTags.milestones],
+  );
+}
+
+export async function updateMilestone(
+  id: number,
+  input: UpdateMilestoneInput,
+): Promise<ActionResult<Milestone>> {
+  return run(
+    () => adminFetch<Milestone>(`/admin/milestones/${id}`, { method: 'PATCH', body: input }),
+    [cacheTags.milestones],
+  );
+}
+
+export async function deleteMilestone(id: number): Promise<ActionResult<unknown>> {
+  return run(
+    () => adminFetch(`/admin/milestones/${id}`, { method: 'DELETE' }),
+    [cacheTags.milestones],
+  );
 }
 
 export async function mergeCategory(id: number, intoId: number): Promise<ActionResult<unknown>> {

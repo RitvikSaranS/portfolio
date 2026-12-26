@@ -4,6 +4,7 @@ export const siteConfig = {
   nav: [
     { href: '/projects', label: 'Projects' },
     { href: '/blog', label: 'Blog' },
+    { href: '/journey', label: 'Journey' },
     { href: '/about', label: 'About' },
     { href: '/contact', label: 'Contact' },
   ],
