@@ -9,6 +9,22 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+/** API tokens: for scripts and tools, sent as `Authorization: Bearer <token>`. */
+export const API_TOKEN_DEFAULT_DAYS = 90;
+export const API_TOKEN_MAX_DAYS = 365;
+
+export const apiTokenRequestSchema = loginSchema.extend({
+  expiresInDays: z.number().int().min(1).max(API_TOKEN_MAX_DAYS).default(API_TOKEN_DEFAULT_DAYS),
+});
+export type ApiTokenRequest = z.infer<typeof apiTokenRequestSchema>;
+
+/** Returned once; only its hash is stored. */
+export interface ApiToken {
+  token: string;
+  tokenType: 'Bearer';
+  expiresAt: string;
+}
+
 export const newPasswordSchema = z
   .string()
   .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters`)
@@ -45,7 +61,8 @@ export interface AuthProviders {
 
 export interface SessionInfo {
   id: string;
-  method: 'google' | 'password';
+  /** `api`: an API token (no idle timeout; revoke it like a session). */
+  method: 'google' | 'password' | 'api';
   ip: string | null;
   userAgent: string | null;
   createdAt: string;
