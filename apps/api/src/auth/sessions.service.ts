@@ -6,7 +6,7 @@ import type { ClientInfo } from '../common/http/client-info.js';
 import { SESSION_ABSOLUTE_MS, SESSION_IDLE_MS, SESSION_TOUCH_MS } from './auth.constants.js';
 import { SessionsRepository } from './sessions.repository.js';
 
-export type SignInMethod = 'google' | 'password';
+export type SignInMethod = 'google' | 'password' | 'api';
 
 export interface ValidSession {
   id: string;
@@ -22,10 +22,18 @@ function hashToken(token: string): string {
 export class SessionsService {
   constructor(private readonly sessions: SessionsRepository) {}
 
-  /** A fresh session (and token) at every sign-in. Returns the token for the cookie. */
-  async create(userId: number, method: SignInMethod, client: ClientInfo): Promise<string> {
+  /**
+   * A fresh session (and token) at every sign-in. Returns the token for the cookie,
+   * or for an API token's Authorization header.
+   */
+  async create(
+    userId: number,
+    method: SignInMethod,
+    client: ClientInfo,
+    now = new Date(),
+    expiresAt = new Date(now.getTime() + SESSION_ABSOLUTE_MS),
+  ): Promise<string> {
     const token = randomBytes(32).toString('base64url');
-    const now = new Date();
     await this.sessions.create({
       id: hashToken(token),
       userId,
@@ -34,19 +42,23 @@ export class SessionsService {
       userAgent: client.userAgent,
       createdAt: now,
       lastSeenAt: now,
-      expiresAt: new Date(now.getTime() + SESSION_ABSOLUTE_MS),
+      expiresAt,
     });
     return token;
   }
 
-  /** The session for a cookie token, or null if unknown, idle for 7 days, or past 30 days. */
+  /**
+   * The session for a token, or null if unknown or expired. Browser sessions also end
+   * after 7 idle days; API tokens only at their expiry.
+   */
   async validate(token: string | undefined, now = new Date()): Promise<ValidSession | null> {
     if (!token) return null;
     const id = hashToken(token);
     const session = await this.sessions.findWithUser(id);
     if (!session) return null;
 
-    const idle = now.getTime() - session.lastSeenAt.getTime() >= SESSION_IDLE_MS;
+    const idle =
+      session.method !== 'api' && now.getTime() - session.lastSeenAt.getTime() >= SESSION_IDLE_MS;
     if (idle || session.expiresAt.getTime() <= now.getTime()) {
       await this.sessions.delete(id);
       return null;

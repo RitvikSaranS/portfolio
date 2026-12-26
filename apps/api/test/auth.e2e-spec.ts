@@ -67,6 +67,58 @@ describe('Auth (e2e)', () => {
     await http().get('/api/auth/me').set('Cookie', cookie).expect(401);
   });
 
+  it('issues API tokens that work as Bearer tokens until revoked', async () => {
+    const admin = await user();
+    await http()
+      .post('/api/auth/token')
+      .send({ username: admin.username, password: 'wrong-password-123456' })
+      .expect(401);
+
+    const response = await http()
+      .post('/api/auth/token')
+      .send({ username: admin.username, password: TEST_PASSWORD, expiresInDays: 30 })
+      .expect(200);
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(response.body).toMatchObject({ tokenType: 'Bearer' });
+    const { token, expiresAt } = response.body as { token: string; expiresAt: string };
+    const days = (new Date(expiresAt).getTime() - Date.now()) / (24 * 3600 * 1000);
+    expect(days).toBeGreaterThan(29.9);
+    expect(days).toBeLessThanOrEqual(30);
+
+    const auth = { Authorization: `Bearer ${token}` };
+    await http().get('/api/admin/posts').set(auth).expect(200);
+    await http().get('/api/admin/posts').set({ Authorization: 'Bearer forged' }).expect(401);
+
+    // No idle timeout: still valid after 8 days without use.
+    await prisma.session.updateMany({
+      where: { userId: admin.id, method: 'api' },
+      data: { lastSeenAt: new Date(Date.now() - 8 * 24 * 3600 * 1000) },
+    });
+    const sessions = await http().get('/api/auth/sessions').set(auth).expect(200);
+    expect((sessions.body as { method: string }[]).map((s) => s.method)).toContain('api');
+
+    await http().post('/api/auth/logout').set(auth).expect(204);
+    await http().get('/api/admin/posts').set(auth).expect(401);
+  });
+
+  it('API tokens expire at their expiry and are capped at 365 days', async () => {
+    const admin = await user();
+    await http()
+      .post('/api/auth/token')
+      .send({ username: admin.username, password: TEST_PASSWORD, expiresInDays: 400 })
+      .expect(400);
+    const response = await http()
+      .post('/api/auth/token')
+      .send({ username: admin.username, password: TEST_PASSWORD })
+      .expect(200);
+    const auth = { Authorization: `Bearer ${(response.body as { token: string }).token}` };
+    await prisma.session.updateMany({
+      where: { userId: admin.id, method: 'api' },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    await http().get('/api/admin/posts').set(auth).expect(401);
+  });
+
   it('AC27: sessions expire after 7 idle days', async () => {
     const admin = await user();
     const cookie = await sessionCookie(app, admin.id);

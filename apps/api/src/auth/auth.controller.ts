@@ -14,8 +14,11 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import {
+  apiTokenRequestSchema,
   changePasswordSchema,
   loginSchema,
+  type ApiToken,
+  type ApiTokenRequest,
   type AuthProviders,
   type ChangePasswordInput,
   type LoginInput,
@@ -99,6 +102,20 @@ export class AuthController {
     const { token, user } = await this.auth.loginWithPassword(input, clientInfo(request));
     this.cookies.setSession(response, token);
     return toMe(user);
+  }
+
+  /**
+   * An API token for scripts and tools (send it as `Authorization: Bearer <token>`).
+   * Shown once. Revoke it under Security, or with POST /auth/logout using the token.
+   */
+  @Post('token')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 5, ttl: MINUTE } })
+  createToken(
+    @Body({ schema: apiTokenRequestSchema }) input: ApiTokenRequest,
+    @Req() request: Request,
+  ): Promise<ApiToken> {
+    return this.auth.createApiToken(input, clientInfo(request));
   }
 
   @Post('logout')

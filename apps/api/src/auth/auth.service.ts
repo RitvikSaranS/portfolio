@@ -6,7 +6,13 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { passwordPolicyError, type LoginInput, type Me } from '@portfolio/shared';
+import {
+  passwordPolicyError,
+  type ApiToken,
+  type ApiTokenRequest,
+  type LoginInput,
+  type Me,
+} from '@portfolio/shared';
 import type { User } from '../generated/prisma/client.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { ClientInfo } from '../common/http/client-info.js';
@@ -43,6 +49,39 @@ export class AuthService {
     client: ClientInfo,
   ): Promise<{ token: string; user: User }> {
     const now = new Date();
+    const user = await this.verifyPassword(input, client, now);
+    const token = await this.sessions.create(user.id, 'password', client, now);
+    await this.audit.record({
+      action: 'LOGIN_SUCCESS',
+      userId: user.id,
+      client,
+      metadata: { method: 'password' },
+    });
+    await this.sendSigninAlert(user, client, now);
+    return { token, user };
+  }
+
+  /**
+   * An API token for scripts: the same password checks, lockout and alert email as a
+   * sign-in, but it lasts until its expiry (no idle timeout). Revocable like a session.
+   */
+  async createApiToken(input: ApiTokenRequest, client: ClientInfo): Promise<ApiToken> {
+    const now = new Date();
+    const user = await this.verifyPassword(input, client, now);
+    const expiresAt = new Date(now.getTime() + input.expiresInDays * 24 * 60 * 60 * 1000);
+    const token = await this.sessions.create(user.id, 'api', client, now, expiresAt);
+    await this.audit.record({
+      action: 'API_TOKEN_CREATED',
+      userId: user.id,
+      client,
+      metadata: { expiresAt: expiresAt.toISOString() },
+    });
+    await this.sendSigninAlert(user, client, now);
+    return { token, tokenType: 'Bearer', expiresAt: expiresAt.toISOString() };
+  }
+
+  /** Checks the username and password, with lockout. Returns the user, or throws 401/423. */
+  private async verifyPassword(input: LoginInput, client: ClientInfo, now: Date): Promise<User> {
     const user = await this.users.findByUsername(input.username);
 
     if (!user?.passwordHash) {
@@ -81,15 +120,7 @@ export class AuthService {
     }
 
     await this.users.update(user.id, CLEARED_LOCKOUT);
-    const token = await this.sessions.create(user.id, 'password', client);
-    await this.audit.record({
-      action: 'LOGIN_SUCCESS',
-      userId: user.id,
-      client,
-      metadata: { method: 'password' },
-    });
-    await this.sendSigninAlert(user, client, now);
-    return { token, user };
+    return user;
   }
 
   /** Every password sign-in emails the owner (spec 001, 11.3), so misuse is noticed at once. */
