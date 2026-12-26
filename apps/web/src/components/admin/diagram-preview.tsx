@@ -14,7 +14,7 @@ export function DiagramPreview({ code }: { code: string }) {
     const timer = setTimeout(async () => {
       const { createMermaid } = await import('mermaid');
       const mermaid = createMermaid();
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const prefersDark = document.documentElement.dataset.theme === 'dark';
       mermaid.initialize({ theme: prefersDark ? 'dark' : 'neutral' });
       try {
         const { svg } = await mermaid.render(`preview-${++nextId}`, code);

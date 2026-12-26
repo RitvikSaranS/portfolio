@@ -9,14 +9,29 @@
   --accent: #4f46e5;
 }
 
+/*
+ * Dark mode: the head script in app/layout.tsx sets data-theme before the first
+ * paint, from the saved choice or the OS setting. Without JavaScript the OS
+ * setting still picks the colours.
+ */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --background: #09090b;
     --foreground: #f4f4f5;
     --muted: #a1a1aa;
     --border: #27272a;
     --accent: #818cf8;
   }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #09090b;
+  --foreground: #f4f4f5;
+  --muted: #a1a1aa;
+  --border: #27272a;
+  --accent: #818cf8;
 }
 
 @theme inline {
@@ -132,14 +147,12 @@ html {
   line-height: 1.7;
 }
 /* Shiki inlines the light theme; dark mode swaps every colour (it must beat inline styles). */
-@media (prefers-color-scheme: dark) {
-  .shiki,
-  .shiki span {
-    color: var(--shiki-dark) !important;
-  }
-  .shiki {
-    background-color: var(--shiki-dark-bg) !important;
-  }
+[data-theme='dark'] .shiki,
+[data-theme='dark'] .shiki span {
+  color: var(--shiki-dark) !important;
+}
+[data-theme='dark'] .shiki {
+  background-color: var(--shiki-dark-bg) !important;
 }
 
 .prose .contains-task-list {
@@ -276,13 +289,11 @@ html {
 .diagram-dark {
   display: none;
 }
-@media (prefers-color-scheme: dark) {
-  .diagram-light {
-    display: none;
-  }
-  .diagram-dark {
-    display: block;
-  }
+[data-theme='dark'] .diagram-light {
+  display: none;
+}
+[data-theme='dark'] .diagram-dark {
+  display: block;
 }
 .diagram-error {
   margin: 2rem 0;
