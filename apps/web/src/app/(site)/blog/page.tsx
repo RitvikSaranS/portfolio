@@ -5,6 +5,7 @@ import { ResultsBar } from '@/components/filters/results-bar';
 import { SearchBox } from '@/components/filters/search-box';
 import { SearchBoxFallback } from '@/components/filters/search-box-fallback';
 import { TechFilter } from '@/components/filters/tech-filter';
+import { NewsletterCard } from '@/components/newsletter-form';
 import { PageHeader } from '@/components/page-header';
 import { PostList } from '@/components/post-card';
 import { getCategories, getPosts } from '@/lib/content';
@@ -53,6 +54,9 @@ export default function BlogPage(props: PageProps<'/blog'>) {
       <Suspense fallback={<p className="py-10 text-muted">Loading posts…</p>}>
         <PostResults searchParams={props.searchParams} />
       </Suspense>
+      <div className="mt-16">
+        <NewsletterCard />
+      </div>
     </Container>
   );
 }

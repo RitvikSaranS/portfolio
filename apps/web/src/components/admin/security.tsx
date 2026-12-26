@@ -47,8 +47,8 @@ export function SessionList({ sessions }: { sessions: SessionInfo[] }) {
               <span className="font-medium">{describeDevice(session.userAgent)}</span>
               <span className="text-muted">
                 {' '}
-                · {session.method === 'api' ? 'API token' : session.method} · {session.ip ?? 'unknown IP'} · active{' '}
-                {formatDateTime(session.lastSeenAt)}
+                · {session.method === 'api' ? 'API token' : session.method} ·{' '}
+                {session.ip ?? 'unknown IP'} · active {formatDateTime(session.lastSeenAt)}
               </span>
               {session.current && <span className="ml-2 text-xs text-accent">This device</span>}
             </span>

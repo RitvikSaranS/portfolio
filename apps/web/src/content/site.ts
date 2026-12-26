@@ -17,6 +17,20 @@ export interface Experience {
   highlights: string[];
 }
 
+/** A headline number on the home page, linked to the work that proves it. */
+export interface Impact {
+  value: string;
+  label: string;
+  href: string;
+}
+
+/** One line of the "Now" section: what I'm doing at the moment. */
+export interface NowItem {
+  label: string;
+  text: string;
+  href?: string;
+}
+
 export interface SkillGroup {
   label: string;
   skills: string[];
@@ -25,6 +39,54 @@ export interface SkillGroup {
 export const site = {
   name: 'Ritvik Saran S',
   headline: 'Full Stack Engineer • Backend & Distributed Systems • AI-Driven Development',
+  /** The home page's main line: what I do, in one sentence. */
+  hook: 'I build multi-tenant SaaS and distributed systems.',
+  /** Shown under the hero. Keep to four. */
+  impact: [
+    {
+      value: '10',
+      label: 'enterprise clients on a SaaS platform I built solo',
+      href: '/projects/multi-tenant-onboarding-saas',
+    },
+    {
+      value: '20',
+      label: 'microservices in a legacy .NET rebuild',
+      href: '/projects/ai-driven-legacy-modernization',
+    },
+    {
+      value: '60%+',
+      label: 'less developer effort with spec-driven AI',
+      href: '/projects/ai-driven-legacy-modernization',
+    },
+    {
+      value: '5,000+',
+      label: 'documents verified with AI OCR',
+      href: '/projects/multi-tenant-onboarding-saas',
+    },
+  ] satisfies Impact[],
+  /**
+   * What I'm working on right now (home page and /journey). Update it whenever it
+   * changes, along with `updated` (YYYY-MM).
+   */
+  now: {
+    updated: '2026-12',
+    items: [
+      {
+        label: 'Building',
+        text: 'This site: a Next.js and NestJS platform where I document my projects and what I learn',
+        href: '/projects/portfolio-platform',
+      },
+      {
+        label: 'Writing',
+        text: 'Problem-solving write-ups that show how I reason through a problem, step by step',
+        href: '/blog',
+      },
+      {
+        label: 'Exploring',
+        text: 'AI engineering: retrieval (RAG), agents with tools, and how to evaluate them',
+      },
+    ] satisfies NowItem[],
+  },
   location: 'Bengaluru, India',
   shortBio:
     'Full stack engineer with 3+ years building multi-tenant SaaS and distributed systems with React, NestJS, PostgreSQL, Kafka and AWS. I built a SaaS platform solo from database to UI, now live for 10 enterprise clients, and drove spec-driven AI development that cut developer effort by 60%+.',
@@ -57,8 +119,8 @@ I also take AI-assisted engineering seriously. Rather than ad-hoc prompting, I u
 
 I love puzzles and mental math. I run the Quora space *Mathemagics and Puzzles* (**80k+ followers**), have won Rubik's Cube and mental math competitions, and play chess and cricket. I also write about JavaScript and engineering, here and on Medium and Hashnode.`,
 
-  /** The "Open to opportunities" banner on the home page. */
-  availability: { open: true, text: 'Open to backend & full-stack roles' },
+  /** An optional "Open to opportunities" banner on the Contact page. Off by default. */
+  availability: { open: false, text: 'Open to backend & full-stack roles' },
 
   experience: [
     {
