@@ -7,14 +7,15 @@ import { PostList } from '@/components/post-card';
 import { ProjectCard } from '@/components/project-card';
 import { Section } from '@/components/section';
 import { SocialLinks } from '@/components/social-links';
-import { TagList } from '@/components/tag-list';
+import { SkillGroups } from '@/components/skill-groups';
 import { site } from '@/content/site';
-import { getPosts, getProjects } from '@/lib/content';
+import { getCategories, getPosts, getProjects } from '@/lib/content';
 
 export default async function HomePage() {
-  const [{ items: projects }, { items: posts }] = await Promise.all([
+  const [{ items: projects }, { items: posts }, categories] = await Promise.all([
     getProjects({ featured: true, limit: 4 }),
     getPosts({ limit: 3 }),
+    getCategories(),
   ]);
 
   return (
@@ -68,7 +69,7 @@ export default async function HomePage() {
       </Section>
 
       <Section title="What I work with">
-        <TagList tags={site.skills.flatMap((group) => group.skills)} />
+        <SkillGroups groups={site.skills} categories={categories} />
       </Section>
 
       <div className="mt-12">

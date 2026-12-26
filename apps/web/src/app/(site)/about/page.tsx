@@ -4,8 +4,9 @@ import { Markdown } from '@/components/markdown';
 import { PageHeader } from '@/components/page-header';
 import { Section } from '@/components/section';
 import { SocialLinks } from '@/components/social-links';
-import { TagList } from '@/components/tag-list';
+import { SkillGroups } from '@/components/skill-groups';
 import { site } from '@/content/site';
+import { getCategories } from '@/lib/content';
 import { formatMonthRange } from '@/lib/format';
 
 export const metadata: Metadata = {
@@ -13,7 +14,8 @@ export const metadata: Metadata = {
   description: site.shortBio,
 };
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const categories = await getCategories();
   return (
     <Container>
       <PageHeader title="About me">{site.shortBio}</PageHeader>
@@ -49,16 +51,7 @@ export default function AboutPage() {
       </Section>
 
       <Section title="Skills">
-        <dl className="space-y-4">
-          {site.skills.map((group) => (
-            <div key={group.label} className="grid gap-2 sm:grid-cols-[10rem_1fr]">
-              <dt className="text-sm font-medium">{group.label}</dt>
-              <dd>
-                <TagList tags={[...group.skills]} />
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <SkillGroups groups={site.skills} categories={categories} />
       </Section>
 
       <Section title="Get in touch">
