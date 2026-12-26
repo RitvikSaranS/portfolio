@@ -3,6 +3,7 @@ import { site } from '@/content/site';
 import { getResumeInfo } from '@/lib/content';
 import { siteConfig } from '@/lib/site';
 import { Container } from './container';
+import { SearchDialog } from './search-dialog';
 import { ThemeToggle } from './theme-toggle';
 
 export async function SiteHeader() {
@@ -36,11 +37,13 @@ export async function SiteHeader() {
               Resume
             </a>
           )}
+          <SearchDialog />
           <ThemeToggle />
         </nav>
 
         {/* Phones: a disclosure menu that works without JavaScript. */}
         <div className="flex items-center gap-2 sm:hidden">
+          <SearchDialog />
           <ThemeToggle />
           <details className="group">
             <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm font-medium [&::-webkit-details-marker]:hidden">

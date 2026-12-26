@@ -87,6 +87,8 @@ export const site = {
       },
     ] satisfies NowItem[],
   },
+  /** Slugs of the posts to read first, shown at the top of the blog once it has more than 3 posts. */
+  startHere: ['how-this-site-is-built'] as string[],
   location: 'Bengaluru, India',
   shortBio:
     'Full stack engineer with 3+ years building multi-tenant SaaS and distributed systems with React, NestJS, PostgreSQL, Kafka and AWS. I built a SaaS platform solo from database to UI, now live for 10 enterprise clients, and drove spec-driven AI development that cut developer effort by 60%+.',

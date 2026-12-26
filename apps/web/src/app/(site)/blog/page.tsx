@@ -8,6 +8,7 @@ import { TechFilter } from '@/components/filters/tech-filter';
 import { NewsletterCard } from '@/components/newsletter-form';
 import { PageHeader } from '@/components/page-header';
 import { PostList } from '@/components/post-card';
+import { site } from '@/content/site';
 import { getCategories, getPosts } from '@/lib/content';
 import { parseFilters } from '@/lib/filters';
 
@@ -26,8 +27,27 @@ async function PostResults({ searchParams }: Pick<PageProps<'/blog'>, 'searchPar
   ]);
   const filters = { ...state, type: undefined };
 
+  // "Start here" shows only on the unfiltered list, once there are enough posts to need it.
+  const unfiltered = !state.q && state.tech.length === 0 && page.total > 3;
+  const startHere = unfiltered
+    ? site.startHere
+        .map((slug) => page.items.find((post) => post.slug === slug))
+        .filter((post) => post !== undefined)
+    : [];
+
   return (
     <div className="space-y-6">
+      {startHere.length > 0 && (
+        <section
+          aria-labelledby="start-here"
+          className="rounded-xl border border-accent/30 bg-accent/5 px-5 pt-4 pb-1"
+        >
+          <h2 id="start-here" className="font-mono text-xs tracking-wider text-accent uppercase">
+            Start here
+          </h2>
+          <PostList posts={startHere} />
+        </section>
+      )}
       <TechFilter
         pathname={PATH}
         state={filters}

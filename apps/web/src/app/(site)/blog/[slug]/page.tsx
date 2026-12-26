@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { Container } from '@/components/container';
 import { PostArticle } from '@/components/reading/post-article';
+import { RelatedPosts } from '@/components/related-posts';
 import { getPost, getPosts, getRedirect } from '@/lib/content';
 import { coverOgImages } from '@/lib/og';
 
@@ -41,7 +42,12 @@ async function PostDetails({ params }: Pick<PageProps<'/blog/[slug]'>, 'params'>
     notFound();
   }
 
-  return <PostArticle post={post} />;
+  return (
+    <>
+      <PostArticle post={post} />
+      <RelatedPosts post={post} />
+    </>
+  );
 }
 
 export default function PostPage(props: PageProps<'/blog/[slug]'>) {
