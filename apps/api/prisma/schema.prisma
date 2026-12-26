@@ -282,3 +282,23 @@ model Milestone {
   @@index([date])
 }
 
+
+/// Page views per path and day. No visitor data: no cookies, IPs or user agents.
+model PageView {
+  path  String
+  day   DateTime @db.Date
+  views Int      @default(0)
+
+  @@id([path, day])
+  @@index([day])
+}
+
+/// Visits per referring site (host name only) and day.
+model ReferrerView {
+  host  String
+  day   DateTime @db.Date
+  views Int      @default(0)
+
+  @@id([host, day])
+  @@index([day])
+}

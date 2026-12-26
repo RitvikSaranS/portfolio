@@ -20,6 +20,7 @@ import { PreviewModule } from './preview/preview.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { RedirectsModule } from './redirects/redirects.module.js';
+import { ViewsModule } from './views/views.module.js';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { RedirectsModule } from './redirects/redirects.module.js';
     EmailModule,
     CategoriesModule,
     MilestonesModule,
+    ViewsModule,
     ProjectsModule,
     PostsModule,
     MediaModule,
