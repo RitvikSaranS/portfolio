@@ -4,6 +4,7 @@ import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
 import Markdown from 'react-markdown';
 import { PROSE_CLASS, baseComponents } from '@/components/markdown/markdown-components';
 import { rehypePlugins, remarkPlugins } from '@/lib/markdown/plugins';
+import { DiagramPreview } from './diagram-preview';
 import { uploadFile } from '@/lib/admin/upload';
 import { inputClass } from './ui';
 
@@ -40,6 +41,16 @@ const TOOLS: { label: string; title: string; edit: Edit }[] = [
     title: 'Callout (NOTE, TIP, IMPORTANT, WARNING or CAUTION)',
     edit: { before: '> [!NOTE]\n> ', placeholder: 'Something worth knowing', line: true },
   },
+  {
+    label: 'Diagram',
+    title: 'Diagram (Mermaid: flowchart, sequenceDiagram, erDiagram…)',
+    edit: {
+      before: '```mermaid\nflowchart LR\n  ',
+      after: '\n```',
+      placeholder: 'Client --> API --> DB[(PostgreSQL)]',
+      line: true,
+    },
+  },
 ];
 
 /**
@@ -51,11 +62,14 @@ export function MarkdownEditor({
   value,
   onChange,
   rows = 22,
+  template,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   rows?: number;
+  /** A starting structure, offered as a toolbar button (e.g. the case study outline). */
+  template?: { label: string; text: string };
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -152,6 +166,20 @@ export function MarkdownEditor({
                 {tool.label}
               </button>
             ))}
+            {template && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!value.trim()) onChange(template.text);
+                  else if (window.confirm('Add the outline below what you have written?')) {
+                    onChange(`${value.trimEnd()}\n\n${template.text}`);
+                  }
+                }}
+                className="rounded border border-accent/40 px-2 py-0.5 text-xs text-accent hover:border-accent"
+              >
+                {template.label}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
@@ -195,7 +223,14 @@ export function MarkdownEditor({
             <Markdown
               remarkPlugins={remarkPlugins}
               rehypePlugins={rehypePlugins}
-              components={baseComponents}
+              components={{
+                ...baseComponents,
+                figure({ node, ...props }) {
+                  const code = (props as Record<string, unknown>)['data-mermaid'];
+                  if (typeof code === 'string') return <DiagramPreview code={code} />;
+                  return <figure {...props} />;
+                },
+              }}
             >
               {value}
             </Markdown>

@@ -15,6 +15,46 @@ import { CoverPicker } from './cover-picker';
 import { MarkdownEditor } from './markdown-editor';
 import { Field, StateBadge, inputClass } from './ui';
 
+/** The structure every case study follows (spec 002, P4). */
+const CASE_STUDY_TEMPLATE = `## Context
+
+Who it was for, and where it sat in the business.
+
+## The problem
+
+What was slow, broken or missing, and why it mattered. Use numbers if you have them.
+
+## Constraints
+
+Deadlines, team size, legacy systems, compliance: what shaped the solution.
+
+## Approach
+
+The decisions that mattered, and the options you turned down.
+
+## Architecture
+
+\`\`\`mermaid
+flowchart LR
+  Client --> API[NestJS API]
+  API --> DB[(PostgreSQL)]
+  API --> Queue[[Kafka]]
+\`\`\`
+
+## Results
+
+- Metric before → after
+- Who uses it now
+
+## Trade-offs
+
+What you gave up, and why it was worth it.
+
+## What I'd do differently
+
+The lesson you'd take into the next project.
+`;
+
 interface ProjectValues {
   title: string;
   slug: string;
@@ -157,6 +197,7 @@ export function ProjectEditor({
             label="Case study"
             value={values.content}
             onChange={(value) => set('content', value)}
+            template={{ label: 'Case study outline', text: CASE_STUDY_TEMPLATE }}
           />
           <AiSummaryField value={values.aiSummary} onChange={(value) => set('aiSummary', value)} />
           <div className="grid gap-4 sm:grid-cols-2">

@@ -4,7 +4,9 @@ import { MarkdownAsync } from 'react-markdown';
 import type { ShikiTransformer } from 'shiki';
 import type { Options } from 'react-markdown';
 import { rehypePlugins, remarkPlugins } from '@/lib/markdown/plugins';
+import { rehypeMermaid } from '@/lib/markdown/rehype-mermaid';
 import { CodeBlock } from './code-block';
+import { Diagram } from './diagram';
 import { PROSE_CLASS, baseComponents } from './markdown-components';
 
 /** Exposes the code block's language to the CodeBlock header. */
@@ -38,11 +40,25 @@ export async function Markdown({ content }: { content: string }) {
     <div className={PROSE_CLASS}>
       <MarkdownAsync
         remarkPlugins={remarkPlugins}
-        rehypePlugins={[...rehypePlugins, shiki]}
+        rehypePlugins={[...rehypePlugins, rehypeMermaid, shiki]}
         components={{
           ...baseComponents,
           pre({ node, ...props }) {
             return <CodeBlock {...props} />;
+          },
+          figure({ node, ...props }) {
+            const data = props as Record<string, unknown>;
+            if (typeof data['data-mermaid'] === 'string') {
+              return (
+                <Diagram
+                  code={data['data-mermaid']}
+                  light={data['data-svg-light'] as string | undefined}
+                  dark={data['data-svg-dark'] as string | undefined}
+                  error={data['data-error'] as string | undefined}
+                />
+              );
+            }
+            return <figure {...props} />;
           },
         }}
       >

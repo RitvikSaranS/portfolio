@@ -5,12 +5,17 @@ import remarkGfm from 'remark-gfm';
 import type { Options } from 'react-markdown';
 import { rehypeFigures } from './rehype-figures';
 import { remarkCallouts } from './remark-callouts';
+import { remarkMermaid } from './remark-mermaid';
 
 /**
  * The Markdown pipeline shared by the public renderer and the editor preview.
  * Raw HTML is never enabled (no rehype-raw), so content can't inject markup.
  */
-export const remarkPlugins: NonNullable<Options['remarkPlugins']> = [remarkGfm, remarkCallouts];
+export const remarkPlugins: NonNullable<Options['remarkPlugins']> = [
+  remarkGfm,
+  remarkCallouts,
+  remarkMermaid,
+];
 
 export const rehypePlugins: NonNullable<Options['rehypePlugins']> = [
   rehypeSlug,

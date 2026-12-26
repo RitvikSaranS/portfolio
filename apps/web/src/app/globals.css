@@ -258,3 +258,44 @@ html {
     opacity: 1;
   }
 }
+
+/* Diagrams (```mermaid): server-rendered SVG, one per colour scheme. */
+.diagram {
+  margin: 2rem 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  text-align: center;
+}
+.diagram svg {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+}
+.diagram-dark {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  .diagram-light {
+    display: none;
+  }
+  .diagram-dark {
+    display: block;
+  }
+}
+.diagram-error {
+  margin: 2rem 0;
+  border: 1px dashed var(--border);
+  border-radius: 0.75rem;
+  padding: 1rem;
+  font-size: 0.875rem;
+}
+.diagram-error figcaption {
+  margin-bottom: 0.5rem;
+  color: var(--muted);
+}
+.diagram-error pre {
+  overflow-x: auto;
+  font-size: 0.8rem;
+}
