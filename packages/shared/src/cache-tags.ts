@@ -10,4 +10,5 @@ export const cacheTags = {
   categories: 'categories',
   redirects: 'redirects',
   resume: 'resume',
+  milestones: 'milestones',
 } as const;
