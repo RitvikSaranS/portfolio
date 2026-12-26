@@ -128,6 +128,8 @@ Public controllers are read-only and return **live** items only. Admin controlle
 | GET                         | `/api/categories[/:slug]`                                    |         | With live counts; empty categories hidden                                 |
 | GET                         | `/api/redirects/:entity/:slug`                               |         | New slug for an old one                                                   |
 | GET                         | `/api/milestones`                                            |         | Every milestone, newest first                                             |
+| POST                        | `/api/views`                                                 |         | `{ path, referrer }` page-view beacon; always 204; bots skipped; 60/min   |
+| GET                         | `/api/admin/views?days=`                                     | session | Totals, a daily series, top 20 pages and referring sites                  |
 | GET / POST                  | `/api/admin/{projects,posts}`                                | session | `?state=draft\|scheduled\|live&q`                                         |
 | GET / PATCH / DELETE        | `/api/admin/{projects,posts}/:id`                            | session | Deleting a project deletes its series posts and lists them                |
 | POST                        | `/api/admin/{projects,posts}/:id/visibility`                 | session | `{ action: draft \| publish \| schedule, publishAt? }`                    |
@@ -162,6 +164,7 @@ List responses use the `Paginated<T>` envelope: `{ items, page, limit, total, to
 | `Post`                        | Blog posts              | Optional `projectId` + `seriesOrder` (unique per project; cascade delete); publishing fields |
 | `SlugRedirect`                | Old slugs of live items | Written in the same transaction as the slug change                                           |
 | `Milestone`                   | Journey milestones      | `date` (a day), `kind` (Role, Promotion, Award, Talk, …), `title`, `description`, `url`      |
+| `PageView`, `ReferrerView`    | View counts             | Per day: `(path, day)` and `(host, day)` → `views`. No cookies, IPs or user agents stored    |
 | `Media`                       | Files in S3             | `kind` IMAGE/RESUME, server-generated `key`, `status` PENDING→READY, size, dimensions, alt   |
 | `User`, `Session`, `AuditLog` | Sign-in                 | See 4.5                                                                                      |
 | `Subscriber`                  | Newsletter              | `email`, `status` PENDING/ACTIVE/UNSUBSCRIBED, consent time and IP, confirmation token hash  |
@@ -242,11 +245,11 @@ Rules:
 | `/newsletter/confirm`, `/newsletter/unsubscribe` | Dynamic, `noindex`                                         | A button that confirms or unsubscribes (with a subscribe-again form)                                                                                                        |
 | `/media/*`, `/resume`                            | Rewritten to the API                                       | Redirects to short-lived S3 URLs                                                                                                                                            |
 | `/admin/login`                                   | Static shell                                               | Google button (if configured) and password form                                                                                                                             |
-| `/admin/*`                                       | Dynamic (reads the session cookie)                         | Dashboard, projects, posts, technologies, milestones, media, subscribers, resume, security                                                                                  |
+| `/admin/*`                                       | Dynamic (reads the session cookie)                         | Dashboard, views, projects, posts, technologies, milestones, media, subscribers, resume, security                                                                           |
 
 - Filters live in the URL (`?type=professional&tech=kafka,nestjs&q=saas`), so a filtered view can be shared. Selecting several technologies narrows the results (AND).
 - `/blog/tags/:tag` redirects (308) to `/tech/:tag` (`next.config.ts`). A renamed project or post redirects from its old slug (`permanentRedirect` after `/api/redirects`).
-- `next.config.ts` rewrites `/api/auth/*`, `/api/newsletter/*`, `/api/{projects,posts}/:slug/ai-summary`, `/media/*` and `/resume` to the API, so the browser stays on the site's origin. In production Caddy routes `/api/*` straight to the API.
+- `next.config.ts` rewrites `/api/auth/*`, `/api/newsletter/*`, `/api/views`, `/api/{projects,posts}/:slug/ai-summary`, `/media/*` and `/resume` to the API, so the browser stays on the site's origin. In production Caddy routes `/api/*` straight to the API.
 
 Dynamic routes await `params` and `searchParams` inside `<Suspense>`. An unknown slug renders the not-found UI with `noindex`, but HTTP status 200 (a side effect of streaming).
 
@@ -258,6 +261,7 @@ Dynamic routes await `params` and `searchParams` inside `<Suspense>`. An unknown
 - **Diagrams:** a ` ```mermaid ` block becomes `<figure data-mermaid>` (`lib/markdown/remark-mermaid.ts`), and `lib/markdown/rehype-mermaid.ts` renders it on the server with Mermaid (one light and one dark SVG, swapped by CSS). It runs inside the cached renderer, so visitors get static SVG and no diagram JavaScript. A diagram that fails to parse shows its code and the error. The editor preview draws diagrams in the browser instead (`components/admin/diagram-preview.tsx`), and the project editor has a **Case study outline** button.
 - **Search** (`components/search-dialog.tsx`): a button in the header, or Ctrl/⌘+K or `/` from anywhere. The first open downloads `/search-index.json` (live projects, posts and technologies plus the main pages; cached 5 minutes) and every keystroke filters it in the browser (`lib/search.ts`: every word must match; title matches rank first).
 - **Reading on:** a post ends with **Keep reading**, the 3 posts sharing the most technologies (series neighbours excluded, newest first on ties). The blog shows a **Start here** box with the posts listed in `content/site.ts` (`startHere`), once there are more than 3 posts and no filter is set.
+- **View counts** (`components/view-beacon.tsx`, in the site layout): each page view sends `navigator.sendBeacon('/api/views')` with the path, and `document.referrer` on the first page of a visit only. Automated browsers (`navigator.webdriver`) and bot user agents aren't counted; `/preview` and `/newsletter` are skipped. The API keeps per-day counts and the referrer's host name only. The admin's **Views** page shows the total, a daily bar chart (with a table view), top pages and referring sites for 7, 30 or 90 days.
 - **Table of contents** from H2/H3 (`lib/markdown/headings.ts`, same ids as `rehype-slug`) when there are at least 3: a sticky sidebar from 1280 px, a collapsible box below. Posts also get a reading progress bar.
 - **Skills with evidence** (`components/skill-groups.tsx`, Home and About): a skill from `content/site.ts` that matches a technology with live projects or posts (by name or slug, ignoring case and punctuation) links to `/tech/[slug]` and shows how many; the others stay plain.
 - **Accessibility:** a "Skip to content" link to `#main`, a focus ring on every interactive element (`:focus-visible`), and animations off with `prefers-reduced-motion`.

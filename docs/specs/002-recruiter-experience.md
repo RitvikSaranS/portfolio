@@ -2,7 +2,7 @@
 
 |               |                                                                  |
 | ------------- | ---------------------------------------------------------------- |
-| **Status**    | Approved 2026-12-26 with the changes in section 8                |
+| **Status**    | Built 2026-12-26, with the changes in section 8                  |
 | **Owner**     | Ritvik                                                           |
 | **Created**   | 2026-12-26                                                       |
 | **Builds on** | [Spec 001](001-admin-cms.md), [Architecture](../architecture.md) |
@@ -115,14 +115,14 @@ Each phase ends with lint, tests, a build, Conventional Commits, an architecture
 
 ## 6. Acceptance criteria (by proposal)
 
-- [ ] P1: The hero headline fits in two lines on a 1280 px screen; four impact numbers are visible without scrolling on desktop; each links to its evidence.
-- [ ] P2: Every skill used by a live project or post links to its tech page and shows the counts.
-- [ ] P3: `/journey` lists live projects, live posts and milestones in date order, grouped by year, filterable by kind; a new milestone added in the admin appears without a redeploy.
-- [ ] P4: A ` ```mermaid ` block renders as a diagram; pages without diagrams load no diagram code; an invalid diagram shows the code with an error note instead of breaking the page; the editor preview shows it too.
-- [ ] P5': The home page shows what I'm working on now, with its updated date; editing `content/site.ts` changes it.
-- [ ] P6: No horizontal scrolling at 360 px; the theme toggle works without a flash; Lighthouse mobile performance and accessibility are 95+.
-- [ ] P7: Ctrl/⌘+K finds a post by a word in its title or TL;DR within 200 ms.
-- [ ] P8: View counts appear in the admin; no cookie is set and no IP address is stored.
+- [x] P1: The hero headline fits in two lines on a 1280 px screen; four impact numbers are visible without scrolling on desktop; each links to its evidence.
+- [x] P2: Every skill used by a live project or post links to its tech page and shows the counts.
+- [x] P3: `/journey` lists live projects, live posts and milestones in date order, grouped by year, filterable by kind; a new milestone added in the admin appears without a redeploy.
+- [x] P4: A ` ```mermaid ` block renders as a diagram; pages without diagrams load no diagram code; an invalid diagram shows the code with an error note instead of breaking the page; the editor preview shows it too.
+- [x] P5': The home page shows what I'm working on now, with its updated date; editing `content/site.ts` changes it.
+- [x] P6: No horizontal scrolling at 360 px; the theme toggle works without a flash; Lighthouse mobile performance and accessibility are 95+.
+- [x] P7: Ctrl/⌘+K finds a post by a word in its title or TL;DR within 200 ms.
+- [x] P8: View counts appear in the admin; no cookie is set and no IP address is stored.
 
 ## 7. Open questions
 
@@ -138,3 +138,5 @@ Each phase ends with lint, tests, a build, Conventional Commits, an architecture
 - **Diagrams render on the server, as planned.** Mermaid 13 renders without a browser, so P4 is unchanged: visitors get static SVG (a light and a dark one) and no diagram JavaScript. Only the admin editor's preview renders in the browser.
 - **The journey filters by kind only** (All, Projects, Writing, Milestones), in the browser, so the page stays cached. Milestones, roles and education have no technologies, and `/tech/[slug]` already lists everything for one technology. P3's acceptance criterion changes accordingly.
 - **Roles and education come from `content/site.ts`** and appear on the journey automatically; the admin's milestones add promotions, awards, talks and the like.
+- **"Start here" is a list of slugs in `content/site.ts`**, not a pinned flag in the database: it changes rarely and needs no admin screen. It shows once the blog has more than 3 posts, so it never just repeats the list.
+- **View counts have their own admin page** (Views) rather than a dashboard panel: a total, a daily chart and the top pages and referring sites for 7, 30 or 90 days. Automated browsers and bot user agents aren't counted. Direct visits aren't listed as a referrer.
