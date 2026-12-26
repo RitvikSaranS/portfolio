@@ -40,6 +40,17 @@ enum EmailStatus {
   FAILED
 }
 
+enum MilestoneKind {
+  ROLE
+  PROMOTION
+  AWARD
+  TALK
+  CERTIFICATION
+  EDUCATION
+  LAUNCH
+  OTHER
+}
+
 enum CategoryGroup {
   LANGUAGE
   FRONTEND
@@ -253,3 +264,21 @@ model EmailOutbox {
 
   @@index([status, nextAttemptAt])
 }
+
+/// A moment on the journey timeline that isn't a project or a post: an award, a talk,
+/// a certification. Public as soon as it is saved. Roles and education come from the
+/// website's static content.
+model Milestone {
+  id          Int           @id @default(autoincrement())
+  /// The day it happened (time ignored).
+  date        DateTime
+  kind        MilestoneKind @default(OTHER)
+  title       String
+  description String        @default("")
+  url         String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([date])
+}
+

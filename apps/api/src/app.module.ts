@@ -7,6 +7,7 @@ import type { Request } from 'express';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
+import { MilestonesModule } from './milestones/milestones.module.js';
 import { isInternalRequest } from './common/http/internal-request.js';
 import { validateEnv, type Env } from './config/env.js';
 import { EmailModule } from './email/email.module.js';
@@ -44,6 +45,7 @@ import { RedirectsModule } from './redirects/redirects.module.js';
     LaunchModule,
     EmailModule,
     CategoriesModule,
+    MilestonesModule,
     ProjectsModule,
     PostsModule,
     MediaModule,
