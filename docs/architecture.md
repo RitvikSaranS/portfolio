@@ -263,7 +263,7 @@ Dynamic routes await `params` and `searchParams` inside `<Suspense>`. An unknown
 
 ## 6. Content management
 
-- **Static content** (name, bios, experience, skills, contact, availability banner) lives in `apps/web/src/content/site.ts`. Home, About and Contact never call the API for it. The contact email comes from the `CONTACT_EMAIL` environment variable.
+- **Static content** (name, headline and hook, impact numbers, the "Now" section, bios, experience, skills, contact, an optional availability banner) lives in `apps/web/src/content/site.ts`. Home, About and Contact never call the API for it. The contact email comes from the `CONTACT_EMAIL` environment variable.
 - `apps/api/prisma/seed.ts` holds the starting categories, projects and post. It is idempotent: upsert by slug.
 - Projects, posts, technologies, images and the resume: the admin at `/admin`.
 
