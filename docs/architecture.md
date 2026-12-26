@@ -53,7 +53,7 @@ portfolio/
 │  ├─ src/common/          guard, decorator, error filter, utils, publishing/ (the "live" query)
 │  ├─ src/prisma/          PrismaService (global)
 │  ├─ src/health/          GET /api/health
-│  ├─ src/{categories,projects,posts,redirects}/   feature modules
+│  ├─ src/{categories,projects,posts,milestones,redirects}/   feature modules
 │  ├─ src/auth/            sign-in (Google, password), sessions, guard
 │  ├─ src/audit/           audit log
 │  ├─ src/media/           S3 storage, uploads, /media and /resume redirects
@@ -127,10 +127,12 @@ Public controllers are read-only and return **live** items only. Admin controlle
 | GET                         | `/api/{projects,posts}/:slug/ai-summary`                     |         | The saved summary, loaded on click                                        |
 | GET                         | `/api/categories[/:slug]`                                    |         | With live counts; empty categories hidden                                 |
 | GET                         | `/api/redirects/:entity/:slug`                               |         | New slug for an old one                                                   |
+| GET                         | `/api/milestones`                                            |         | Every milestone, newest first                                             |
 | GET / POST                  | `/api/admin/{projects,posts}`                                | session | `?state=draft\|scheduled\|live&q`                                         |
 | GET / PATCH / DELETE        | `/api/admin/{projects,posts}/:id`                            | session | Deleting a project deletes its series posts and lists them                |
 | POST                        | `/api/admin/{projects,posts}/:id/visibility`                 | session | `{ action: draft \| publish \| schedule, publishAt? }`                    |
 | GET / POST / PATCH / DELETE | `/api/admin/categories[/:id]`, POST `…/:id/merge`            | session | Deleting a category in use → 409; merge instead                           |
+| GET / POST / PATCH / DELETE | `/api/admin/milestones[/:id]`                                | session | The date is stored as a day (UTC midnight)                                |
 | POST                        | `/api/admin/{projects,posts}/:id/preview-link[/revoke]`      | session | A signed 7-day link / bump `previewVersion` to revoke all                 |
 | GET                         | `/api/preview/:entity/:id?token=`                            |         | The saved draft/scheduled item if the token is valid; `no-store`          |
 | POST                        | `/api/admin/media/uploads`, `/api/admin/media/:id/complete`  | session | Presigned S3 POST, then a check that S3 has the file                      |
@@ -159,6 +161,7 @@ List responses use the `Paginated<T>` envelope: `{ items, page, limit, total, to
 | `Project`                     | Projects                | `type` Professional/Personal (+ `company`); `highlights`; `aiSummary`; publishing fields     |
 | `Post`                        | Blog posts              | Optional `projectId` + `seriesOrder` (unique per project; cascade delete); publishing fields |
 | `SlugRedirect`                | Old slugs of live items | Written in the same transaction as the slug change                                           |
+| `Milestone`                   | Journey milestones      | `date` (a day), `kind` (Role, Promotion, Award, Talk, …), `title`, `description`, `url`      |
 | `Media`                       | Files in S3             | `kind` IMAGE/RESUME, server-generated `key`, `status` PENDING→READY, size, dimensions, alt   |
 | `User`, `Session`, `AuditLog` | Sign-in                 | See 4.5                                                                                      |
 | `Subscriber`                  | Newsletter              | `email`, `status` PENDING/ACTIVE/UNSUBSCRIBED, consent time and IP, confirmation token hash  |
@@ -222,23 +225,24 @@ Rules:
 
 ### 5.2 Routes
 
-| URL                                              | Rendering                                                  | Content                                                                        |
-| ------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `/`                                              | Static (cached)                                            | Availability banner, hero, skills, featured projects, latest posts             |
-| `/projects`                                      | Static shell; results stream in (they read `searchParams`) | All / Professional / Personal tabs, technology filter, search as you type      |
-| `/projects/[slug]`                               | Prerendered for known slugs; unknown slugs stream in       | Key results, AI summary, case study with table of contents, series             |
-| `/blog`                                          | Like `/projects`                                           | Technology filter and search                                                   |
-| `/blog/[slug]`                                   | Like `/projects/[slug]`                                    | TL;DR, AI summary, table of contents, reading progress, series navigation      |
-| `/tech/[slug]`                                   | Prerendered per category                                   | Projects and posts using one technology                                        |
-| `/about`, `/contact`                             | Static (`content/site.ts`)                                 | Bio, experience, skills / email (mail app + Copy), LinkedIn, GitHub            |
-| `/rss.xml`, `/sitemap.xml`                       | Static (cached)                                            | 20 latest posts / every public URL                                             |
-| `/robots.txt`                                    | Static                                                     | Disallows `/admin`, `/preview`, `/newsletter`, `/api`, `/internal`             |
-| `opengraph-image` (root, project, post, tech)    | Generated on request                                       | 1200×630 link-preview images (`lib/og.tsx`); the cover image instead, if set   |
-| `/preview/[entity]/[id]?token=`                  | Dynamic, `noindex`, never cached                           | A draft or scheduled item with a "not published yet" banner                    |
-| `/newsletter/confirm`, `/newsletter/unsubscribe` | Dynamic, `noindex`                                         | A button that confirms or unsubscribes (with a subscribe-again form)           |
-| `/media/*`, `/resume`                            | Rewritten to the API                                       | Redirects to short-lived S3 URLs                                               |
-| `/admin/login`                                   | Static shell                                               | Google button (if configured) and password form                                |
-| `/admin/*`                                       | Dynamic (reads the session cookie)                         | Dashboard, projects, posts, technologies, media, subscribers, resume, security |
+| URL                                              | Rendering                                                  | Content                                                                                                                                                                     |
+| ------------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                              | Static (cached)                                            | Availability banner, hero, skills, featured projects, latest posts                                                                                                          |
+| `/projects`                                      | Static shell; results stream in (they read `searchParams`) | All / Professional / Personal tabs, technology filter, search as you type                                                                                                   |
+| `/projects/[slug]`                               | Prerendered for known slugs; unknown slugs stream in       | Key results, AI summary, case study with table of contents, series                                                                                                          |
+| `/blog`                                          | Like `/projects`                                           | Technology filter and search                                                                                                                                                |
+| `/blog/[slug]`                                   | Like `/projects/[slug]`                                    | TL;DR, AI summary, table of contents, reading progress, series navigation                                                                                                   |
+| `/tech/[slug]`                                   | Prerendered per category                                   | Projects and posts using one technology                                                                                                                                     |
+| `/journey`                                       | Static (cached)                                            | Now section, then a timeline by year (`lib/journey.ts`): live projects, live posts, milestones, roles and education from `content/site.ts`; filtered by kind in the browser |
+| `/about`, `/contact`                             | Static (`content/site.ts`)                                 | Bio, experience, skills / email (mail app + Copy), LinkedIn, GitHub                                                                                                         |
+| `/rss.xml`, `/sitemap.xml`                       | Static (cached)                                            | 20 latest posts / every public URL                                                                                                                                          |
+| `/robots.txt`                                    | Static                                                     | Disallows `/admin`, `/preview`, `/newsletter`, `/api`, `/internal`                                                                                                          |
+| `opengraph-image` (root, project, post, tech)    | Generated on request                                       | 1200×630 link-preview images (`lib/og.tsx`); the cover image instead, if set                                                                                                |
+| `/preview/[entity]/[id]?token=`                  | Dynamic, `noindex`, never cached                           | A draft or scheduled item with a "not published yet" banner                                                                                                                 |
+| `/newsletter/confirm`, `/newsletter/unsubscribe` | Dynamic, `noindex`                                         | A button that confirms or unsubscribes (with a subscribe-again form)                                                                                                        |
+| `/media/*`, `/resume`                            | Rewritten to the API                                       | Redirects to short-lived S3 URLs                                                                                                                                            |
+| `/admin/login`                                   | Static shell                                               | Google button (if configured) and password form                                                                                                                             |
+| `/admin/*`                                       | Dynamic (reads the session cookie)                         | Dashboard, projects, posts, technologies, milestones, media, subscribers, resume, security                                                                                  |
 
 - Filters live in the URL (`?type=professional&tech=kafka,nestjs&q=saas`), so a filtered view can be shared. Selecting several technologies narrows the results (AND).
 - `/blog/tags/:tag` redirects (308) to `/tech/:tag` (`next.config.ts`). A renamed project or post redirects from its old slug (`permanentRedirect` after `/api/redirects`).

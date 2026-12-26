@@ -117,7 +117,7 @@ Each phase ends with lint, tests, a build, Conventional Commits, an architecture
 
 - [ ] P1: The hero headline fits in two lines on a 1280 px screen; four impact numbers are visible without scrolling on desktop; each links to its evidence.
 - [ ] P2: Every skill used by a live project or post links to its tech page and shows the counts.
-- [ ] P3: `/journey` lists live projects, live posts and milestones in date order, grouped by year, filterable by kind and technology; a new milestone added in the admin appears without a redeploy.
+- [ ] P3: `/journey` lists live projects, live posts and milestones in date order, grouped by year, filterable by kind; a new milestone added in the admin appears without a redeploy.
 - [ ] P4: A ` ```mermaid ` block renders as a diagram; pages without diagrams load no diagram code; an invalid diagram shows the code with an error note instead of breaking the page; the editor preview shows it too.
 - [ ] P5': The home page shows what I'm working on now, with its updated date; editing `content/site.ts` changes it.
 - [ ] P6: No horizontal scrolling at 360 px; the theme toggle works without a flash; Lighthouse mobile performance and accessibility are 95+.
@@ -135,4 +135,6 @@ Each phase ends with lint, tests, a build, Conventional Commits, an architecture
 - **Build everything, in the phase order, with my recommendations.**
 - **Never look like a job application.** No "For recruiters" or "hire me" page, and no hiring language. P5 is replaced by:
   - **P5'. "Now" section:** what I'm building, learning and writing about right now, on the home page and the journey page (set in `content/site.ts`, with an "updated" date). The details recruiters need (experience, impact, skills, resume, contact) stay on Home and About, presented for any reader.
-- **Diagrams render in the browser, lazily** (only on pages that contain one), instead of on the server: server-side Mermaid needs a headless browser, too heavy for the server. Pages without diagrams load no diagram code; a page with one loads it after the content. P4's acceptance criterion changes accordingly.
+- **Diagrams render on the server, as planned.** Mermaid 13 renders without a browser, so P4 is unchanged: visitors get static SVG (a light and a dark one) and no diagram JavaScript. Only the admin editor's preview renders in the browser.
+- **The journey filters by kind only** (All, Projects, Writing, Milestones), in the browser, so the page stays cached. Milestones, roles and education have no technologies, and `/tech/[slug]` already lists everything for one technology. P3's acceptance criterion changes accordingly.
+- **Roles and education come from `content/site.ts`** and appear on the journey automatically; the admin's milestones add promotions, awards, talks and the like.

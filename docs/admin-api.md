@@ -232,7 +232,38 @@ Then use `path` (e.g. `/media/images/2026/12/<uuid>.webp`) in Markdown as `![alt
 
 ---
 
-## 7. Example: create and publish a post
+## 7. Milestones
+
+Dated moments shown on `/journey` next to projects and posts: promotions, awards, talks, certifications, launches. A change shows on the site straight away. Roles and education come from the site's own content, so there's no need to add them here.
+
+| Method   | Path                    | Body                         | Returns                     |
+| -------- | ----------------------- | ---------------------------- | --------------------------- |
+| `GET`    | `/admin/milestones`     |                              | `Milestone[]`, newest first |
+| `POST`   | `/admin/milestones`     | `CreateMilestone`            | `201` `Milestone`           |
+| `PATCH`  | `/admin/milestones/:id` | any `CreateMilestone` fields | `Milestone`                 |
+| `DELETE` | `/admin/milestones/:id` |                              | `204`                       |
+
+**CreateMilestone**
+
+```json
+{
+  "date": "2025-04-01",
+  "kind": "PROMOTION",
+  "title": "Promoted to Software Engineer (L4)",
+  "description": "A double promotion, from L2 to L4.",
+  "url": null
+}
+```
+
+- `date`: required, a day (`YYYY-MM-DD`). Any time of day is dropped.
+- `kind`: `ROLE`, `PROMOTION`, `AWARD`, `TALK`, `CERTIFICATION`, `EDUCATION`, `LAUNCH` or `OTHER` (default).
+- `title`: required, up to 120 characters. `description`: up to 500 (default empty). `url`: optional link, `null` or `""` to clear it.
+
+**Milestone:** `{ id, date, kind, title, description, url }`, with `date` as `YYYY-MM-DD`. The public list is `GET /milestones` (no token).
+
+---
+
+## 8. Example: create and publish a post
 
 With `curl` (on Windows use `curl.exe`; the JSON goes in a file to avoid quoting trouble):
 
