@@ -52,6 +52,15 @@ Long values can use `>` and continue on indented lines, as above. Lists can be `
 - Images on their own line, with alt text and an optional caption in quotes:
   `![Architecture diagram](/media/images/2026/12/abc.webp "How the pieces fit")`.
   Upload images in the editor (button, paste or drop) to get their `/media/...` path. For an imported post, leave a placeholder like `![TODO: diagram of the queue](TODO)` and replace it after uploading.
+- Diagrams with [Mermaid](https://mermaid.js.org): a ` ```mermaid ` block becomes a diagram (flowcharts, sequence diagrams, entity-relationship diagrams and more), drawn on the server in light and dark versions. The editor's **Diagram** button inserts a starter. If it has a mistake, the page shows the code and the error instead.
+
+  ````markdown
+  ```mermaid
+  flowchart LR
+    Browser --> Web[Next.js] --> API[NestJS API] --> DB[(PostgreSQL)]
+  ```
+  ````
+
 - Raw HTML is not rendered.
 
 ## A prompt for AI
@@ -84,7 +93,9 @@ Rules for the article:
   and only what matters.
 - Use callouts sparingly: a line "> [!TIP]" (or NOTE, IMPORTANT, WARNING, CAUTION)
   followed by "> text" lines.
-- Where a diagram or screenshot would help, put a placeholder on its own line:
+- Where an architecture, flow or data model would help, draw it as a Mermaid diagram in a
+  ```mermaid block (flowchart LR, sequenceDiagram or erDiagram). Keep it to about 10 boxes.
+- Where a screenshot would help, put a placeholder on its own line:
   ![TODO: what the image should show](TODO)
 - No raw HTML. No closing "In conclusion" section. No emojis.
 
@@ -93,3 +104,18 @@ Material:
 ````
 
 Then import the result, upload any images, replace the `TODO` placeholders, preview, and publish.
+
+## Project case studies
+
+A project's case study follows one structure, so every project answers the same questions. In the project editor, **Case study outline** inserts it:
+
+1. **Context:** who it was for and where it sat in the business.
+2. **The problem:** what was slow, broken or missing, with numbers.
+3. **Constraints:** deadlines, team, legacy systems, compliance.
+4. **Approach:** the decisions that mattered and the options turned down.
+5. **Architecture:** a Mermaid diagram and a short walk through it.
+6. **Results:** before → after metrics, and who uses it now.
+7. **Trade-offs:** what was given up and why.
+8. **What I'd do differently.**
+
+To have AI draft one, use the prompt above, but ask for "a project case study with exactly these sections: Context, The problem, Constraints, Approach, Architecture (with a Mermaid diagram), Results, Trade-offs, What I'd do differently", and put the key results in the project's **Highlights** field.
