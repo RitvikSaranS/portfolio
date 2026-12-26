@@ -7,6 +7,7 @@ import type {
   MediaItem,
   Milestone,
   Paginated,
+  ViewStats,
 } from '@portfolio/shared';
 import { adminFetch } from './api';
 
@@ -67,4 +68,8 @@ export function firstParam(value: string | string[] | undefined): string | undef
 
 export function getAdminMilestones() {
   return adminFetch<Milestone[]>('/admin/milestones');
+}
+
+export function getAdminViews(days: number) {
+  return adminFetch<ViewStats>(`/admin/views?days=${days}`);
 }
